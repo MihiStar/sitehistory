@@ -8,9 +8,9 @@ import { extractorFor, generic } from '../addons/index.js';
 import { canonicalUrl } from '../addons/helpers.js';
 import { interestPicker, fieldsTable } from './components.js';
 
-const versionId = (iso) => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+export const versionId = (iso) => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
-async function analyse(idx, cap) {
+export async function analyse(idx, cap) {
   const url = cap.url || canonicalUrl(cap.html);
   if (!url) throw new Error(t('cap.needUrl'));
   const addon = extractorFor(url, idx);
@@ -42,6 +42,8 @@ async function save(v, cap, a, { selected, newInterests, notes }) {
     s.title = a.ex.title || s.title;
     s.url = a.url;
     s.addon = a.addon.id;
+    s.status = null; // saved again by hand: it's available
+    s.removedAt = null;
     s.lastCheckedAt = now;
     s.checks = (s.checks || 0) + 1;
     if (a.ex.extra?.photos?.[0]) s.thumb = a.ex.extra.photos[0];

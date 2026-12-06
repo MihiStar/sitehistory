@@ -17,6 +17,7 @@ export default {
     { key: 'description', label: { en: 'Description', hu: 'Leírás' }, type: 'text', table: false },
   ],
   matches: () => true,
+  isGone: (ex) => (ex.text || '').length < 40,
 
   siteKey(url) {
     try {

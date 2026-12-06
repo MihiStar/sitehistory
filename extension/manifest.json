@@ -1,14 +1,17 @@
 {
   "manifest_version": 3,
   "name": "SiteHistory – Save page",
-  "version": "1.0.0",
-  "description": "Save the page you are looking at into your encrypted SiteHistory archive.",
+  "version": "1.1.0",
+  "description": "Save the page you are looking at into your encrypted SiteHistory archive, and re-check saved pages.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Save to SiteHistory"
   },
   "options_page": "options.html",
-  "permissions": ["activeTab", "scripting", "storage", "tabs", "unlimitedStorage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "scripting", "storage", "tabs", "unlimitedStorage", "alarms"],
+  "host_permissions": ["https://ingatlan.com/*", "https://realestatehungary.hu/*", "https://immobilienungarn.net/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [
     {
       "matches": ["https://*.github.io/*", "http://localhost/*", "http://127.0.0.1/*"],

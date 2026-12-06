@@ -123,7 +123,7 @@ function langToggle(after) {
 
 function header(active) {
   const updater = app.updater;
-  const nav = [['sites', 'nav.sites'], ['table', 'nav.table'], ['map', 'nav.map'], updater ? ['capture', 'nav.add'] : null, ['settings', 'nav.settings']].filter(Boolean);
+  const nav = [['sites', 'nav.sites'], ['table', 'nav.table'], ['map', 'nav.map'], updater ? ['capture', 'nav.add'] : null, updater ? ['check', 'nav.check'] : null, ['settings', 'nav.settings']].filter(Boolean);
   const badge = { dev: 'ok', github: 'ok', static: 'warn' }[app.mode];
   return h('header', { class: 'top' },
     h('a', { class: 'brand', href: '#/' }, '🏠 SiteHistory'),
@@ -145,7 +145,7 @@ async function render() {
   const [pathPart, qs = ''] = raw.split('?');
   const parts = pathPart.split('/').filter(Boolean);
   let name = routes[parts[0]] ? parts[0] : 'sites';
-  if (name === 'capture' && !app.updater) name = 'sites'; // viewers can't add pages
+  if ((name === 'capture' || name === 'check') && !app.updater) name = 'sites'; // updaters only
   const route = routes[name];
   currentRoute = route;
   const main = h('main', { class: 'main' }, h('p', { class: 'muted' }, t('common.loading')));

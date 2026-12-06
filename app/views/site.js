@@ -214,6 +214,7 @@ export default {
     return h('div', { class: 'site-page' },
       h('div', { class: 'site-head' },
         h('div', null,
+          site.status === 'removed' ? h('p', { class: 'warn-box' }, `⛔ ${t('site.goneSince', { date: fmtDate(site.removedAt, false) })}`) : null,
           h('h1', null, site.title),
           h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗')),
         h('div', { class: 'actions' },

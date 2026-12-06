@@ -5,5 +5,6 @@ import table from './table.js';
 import map from './map.js';
 import capture from './capture.js';
 import settings from './settings.js';
+import check from './check.js';
 
-export const routes = { sites, site, compare, table, map, capture, settings };
+export const routes = { sites, site, compare, table, map, capture, check, settings };

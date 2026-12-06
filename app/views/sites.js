@@ -10,6 +10,7 @@ function card(s, idx) {
   return h('a', { class: 'card site-card', href: `#/site/${s.id}` },
     s.thumb ? h('img', { class: 'thumb', src: s.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'thumb empty' }, '🏠'),
     h('div', { class: 'site-card-body' },
+      s.status === 'removed' ? h('span', { class: 'badge gone' }, `⛔ ${t('site.gone')}`) : null,
       h('div', { class: 'title' }, s.title),
       h('div', { class: 'muted small' }, lv?.fields?.location || hostOf(s.url)),
       h('div', { class: 'price-row' }, h('span', { class: 'price' }, money(lv?.fields?.price)), changeBadge(priceSeries(s))),

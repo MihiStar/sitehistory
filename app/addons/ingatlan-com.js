@@ -49,6 +49,9 @@ export default {
     return id ? `ingatlan.com:${id}` : null;
   },
 
+  /** A taken-down listing page has neither a price nor a floor area. */
+  isGone: (ex) => ex.fields.price == null && ex.fields.area == null,
+
   extract({ html, url }) {
     const doc = parseHtml(html);
     const ld = jsonLd(doc).find((x) => x['@type'] === 'RealEstateListing') || {};

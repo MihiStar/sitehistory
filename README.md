@@ -62,6 +62,18 @@ Open http://localhost:8787/. Saves go to `./data` and are committed to the local
 
 The extension only hands captured pages to the address set in its options.
 
+## Check all (re-check saved pages)
+Updaters get a **Check all** page. It sends the list of saved pages to the extension, which opens them one by one in a
+minimised window of your own browser (10–20 s apart, like a person browsing), captures each page, and the app saves a new
+version only when something changed. Pages taken off the website are marked **no longer available**. If a site shows a
+"verify you are human" page, the run stops and tells you – it is never bypassed. An optional **daily check** opens the
+page in a background tab about once a day (needs a remembered device in updater mode with a GitHub token).
+
+A server-side bot (e.g. a GitHub Action) is not used on purpose: ingatlan.com is behind Cloudflare bot protection.
+
+After updating the extension files, click **reload ↻** on SiteHistory in `chrome://extensions`. ingatlan.com and its
+mirrors work out of the box; for other websites click *Allow checking all websites* in the extension options.
+
 ## Using it with ingatlan.com
 - Save a listing → price, price/m², area average, size, lot, rooms, condition, heating, parking, advertiser and photo are read automatically. The same listing on realestatehungary.hu / immobilienungarn.net is recognised as the same site.
 - The listing only tells the *area*, so the pin starts at the area centre (dashed pin). Drag it to the real house on the listing page or the map – routes and transit update.
