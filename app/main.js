@@ -123,12 +123,12 @@ function header(active) {
   const nav = [['sites', 'nav.sites'], ['table', 'nav.table'], ['map', 'nav.map'], updater ? ['capture', 'nav.add'] : null, updater ? ['check', 'nav.check'] : null, ['settings', 'nav.settings']].filter(Boolean);
   const badge = { dev: 'ok', github: 'ok', static: 'warn' }[app.mode];
   return h('header', { class: 'top' },
-    h('a', { class: 'brand', href: '#/' }, '🏠 SiteHistory'),
+    h('a', { class: 'brand', href: '#/' }, '🏠', h('span', { class: 'wide-only' }, ' SiteHistory')),
     h('nav', null, nav.map(([id, k]) => h('a', { href: `#/${id}`, class: active === id ? 'active' : '' }, t(k)))),
     h('span', { class: 'spacer' }),
     updater
-      ? h('a', { class: `badge ${badge}`, href: '#/settings', title: t(`mode.${app.mode}.hint`) }, `✏️ ${t(`mode.${app.mode}`)}`)
-      : h('a', { class: 'badge view', href: '#/settings', title: t('role.viewerHint') }, `👁 ${t('role.viewer')}`),
+      ? h('a', { class: `badge ${badge}`, href: '#/settings', title: t(`mode.${app.mode}.hint`) }, '✏️', h('span', { class: 'wide-only' }, ` ${t(`mode.${app.mode}`)}`))
+      : h('a', { class: 'badge view', href: '#/settings', title: t('role.viewerHint') }, '👁', h('span', { class: 'wide-only' }, ` ${t('role.viewer')}`)),
     extSlot(),
     langToggle(render),
     h('button', { class: 'btn ghost', title: t('lock.title'), onclick: () => app.lock() }, '🔒'));
