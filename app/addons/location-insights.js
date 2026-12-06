@@ -138,8 +138,12 @@ export function nearestStop(site, types) {
   return stops.filter((s) => types.includes(s.type)).sort((a, b) => a.dist - b.dist)[0] || null;
 }
 
-const gmaps = (from, to, mode) =>
-  `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=${mode}`;
+/** Trip link; starts from the typed exact address when there is one (Google finds house numbers well). */
+const gmaps = (from, to, mode) => {
+  const origin = typeof from === 'string' ? encodeURIComponent(from) : `${from.lat},${from.lng}`;
+  const dest = to.address ? encodeURIComponent(to.address) : `${to.lat},${to.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&travelmode=${mode}`;
+};
 
 export default {
   id: ID,
@@ -208,7 +212,7 @@ export default {
   panel(site, v) {
     if (!site.location) return h('p', { class: 'muted' }, t('li.noLocation'));
     const data = site.addonData?.[ID];
-    const from = site.location;
+    const from = site.address?.trim() || site.location;
     const ro = !v.canWrite;
 
     const refresh = h('button', {

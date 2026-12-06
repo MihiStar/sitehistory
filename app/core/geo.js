@@ -1,5 +1,7 @@
 // Turning what the user types into a location: coordinates, a Google Maps link, or an address.
 
+import { getLang } from './i18n.js';
+
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const round = (n) => +(+n).toFixed(6);
 const valid = (lat, lng) => Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
@@ -35,7 +37,8 @@ export function parseMapsLink(text) {
 
 /** Address search in Hungary; results near `near` are preferred. */
 export async function searchAddress(q, near = null, limit = 5) {
-  const p = new URLSearchParams({ format: 'jsonv2', limit: String(limit), countrycodes: 'hu', addressdetails: '0', q });
+  // Names in the app's language (Hungarian: "Magyarország", "Pest megye", …).
+  const p = new URLSearchParams({ format: 'jsonv2', limit: String(limit), countrycodes: 'hu', addressdetails: '0', 'accept-language': getLang(), q });
   if (near) {
     const d = 0.4;
     p.set('viewbox', `${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`);

@@ -23,11 +23,12 @@ export async function openSnapshot(v, site, version) {
 }
 
 /** Saves an exact location for the site and recalculates routes and transit. */
-async function setLocation(v, site, { lat, lng, label = null }) {
+async function setLocation(v, site, { lat, lng, label = null, address = null }) {
   if (!v.updater) return;
   if (!v.canWrite) return toast(t('common.readonly'), 'warn');
   await v.updateSite(site.id, (s) => {
-    s.location = { lat, lng, approx: false, label: label || s.location?.label || null, address: label || null };
+    s.location = { lat, lng, approx: false, label: label || null };
+    if (address) s.address = address;
   }, `Set location for ${site.title}`);
   toast(t('site.pinMoved'), 'ok');
   v.enrichSite(site.id).catch((e) => toast(e.message, 'error'));
@@ -56,8 +57,9 @@ function addressBox(v, site) {
     try {
       const hits = await searchAddress(text, site.location);
       results.replaceChildren(...(hits.length
+        // The typed text becomes the exact address; the map match only places the pin.
         ? [h('ul', { class: 'plain loc-list' }, hits.map((x) => h('li', null,
-          h('button', { class: 'btn small ghost loc-hit', onclick: () => pick(x) }, `📍 ${x.label}`))))]
+          h('button', { class: 'btn small ghost loc-hit', onclick: () => pick({ ...x, address: text }) }, `📍 ${x.label}`))))]
         : [h('p', { class: 'muted small' }, t('loc.none'))]));
     } catch (e) {
       results.replaceChildren(h('p', { class: 'error small' }, e.message));
@@ -69,6 +71,28 @@ function addressBox(v, site) {
     h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); run(); } }, input, btn),
     h('p', { class: 'muted small' }, t('loc.hint')),
     results);
+}
+
+/** "Pontos cím": the address as you know it. Trip links use it as the starting point. */
+function exactAddress(v, site) {
+  const matched = site.location?.label && site.location.label !== site.address
+    ? h('div', { class: 'muted small' }, t('addr.pinAt', { label: site.location.label })) : null;
+  if (!v.updater) {
+    return site.address ? h('div', { class: 'exact-addr' }, h('div', null, h('strong', null, `${t('addr.title')}: `), site.address), matched) : null;
+  }
+  const input = h('input', { type: 'text', value: site.address || '', placeholder: t('addr.placeholder'), class: 'grow', disabled: !v.canWrite });
+  return h('div', { class: 'exact-addr' },
+    h('label', { class: 'field' }, h('strong', null, t('addr.title')),
+      h('form', {
+        class: 'row',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          await v.updateSite(site.id, (s) => { s.address = input.value.trim(); }, `Exact address for ${site.title}`);
+          toast(t('common.saved'), 'ok');
+        },
+      }, input, h('button', { class: 'btn small', type: 'submit', disabled: !v.canWrite }, t('common.save')))),
+    h('div', { class: 'muted small' }, t('addr.hint')),
+    matched);
 }
 
 function locationMap(v, site) {
@@ -228,7 +252,7 @@ export default {
             : (site.notes ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), h('p', { class: 'pre-line' }, site.notes)) : null),
           h('section', { class: 'card' },
             h('h2', null, t('site.location')),
-            site.location?.address ? h('p', null, `📍 ${site.location.address}`) : null,
+            exactAddress(v, site),
             v.updater
               ? [h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')), addressBox(v, site)]
               : (site.location?.approx ? h('p', { class: 'muted small' }, t('site.approxViewer')) : null),

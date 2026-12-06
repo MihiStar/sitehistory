@@ -111,9 +111,13 @@ const dict = {
     'site.approxViewer': 'Approximate location (centre of the area).',
     'site.noLocationViewer': 'No location yet.',
 
+    'addr.title': 'Exact address',
+    'addr.placeholder': 'e.g. Csömör, Ibolya utca 7',
+    'addr.hint': 'The address as you know it. Google Maps trip links start from here, so they are exact even when the map data lacks the house number.',
+    'addr.pinAt': 'Pin placed at (map data): {label}',
     'loc.placeholder': 'Address, coordinates or Google Maps link',
     'loc.search': 'Find',
-    'loc.hint': 'e.g. “Csömör, Petőfi utca 12”, “47.5393, 19.2027” or a full Google Maps link. Pick a match to move the pin – routes update automatically.',
+    'loc.hint': 'e.g. “Csömör, Petőfi utca 12”, “47.5393, 19.2027” or a full Google Maps link. The map data doesn’t know every house number – for the exact spot, search the address in Google Maps and paste the link here.',
     'loc.none': 'No match. Try adding the town, or drag the pin instead.',
     'loc.shortLink': 'Short maps.app.goo.gl links can’t be read. Open the link, then copy the long address from the browser’s address bar and paste that.',
 
@@ -335,9 +339,13 @@ const dict = {
     'site.approxViewer': 'Hozzávetőleges hely (a környék közepe).',
     'site.noLocationViewer': 'Még nincs helyszín.',
 
+    'addr.title': 'Pontos cím',
+    'addr.placeholder': 'pl. Csömör, Ibolya utca 7',
+    'addr.hint': 'A cím, ahogy te ismered. A Google Térkép útvonal linkek innen indulnak, így akkor is pontosak, ha a térképadatokban nincs meg a házszám.',
+    'addr.pinAt': 'A tű helye (térképadat): {label}',
     'loc.placeholder': 'Cím, koordináta vagy Google Térkép link',
     'loc.search': 'Keresés',
-    'loc.hint': 'pl. „Csömör, Petőfi utca 12”, „47.5393, 19.2027” vagy egy teljes Google Térkép link. Válassz találatot, és a tű odakerül – az útvonalak automatikusan frissülnek.',
+    'loc.hint': 'pl. „Csömör, Petőfi utca 12”, „47.5393, 19.2027” vagy egy teljes Google Térkép link. A térképadatok nem ismernek minden házszámot – a pontos helyhez keresd meg a címet a Google Térképen, és illeszd be ide a linket.',
     'loc.none': 'Nincs találat. Írd hozzá a települést, vagy húzd a tűt.',
     'loc.shortLink': 'A rövid maps.app.goo.gl linkeket nem lehet kiolvasni. Nyisd meg a linket, majd másold ki a hosszú címet a böngésző címsorából, és azt illeszd be.',
 
