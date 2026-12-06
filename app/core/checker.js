@@ -8,7 +8,8 @@ import { latest } from './util.js';
 import { addonById, generic } from '../addons/index.js';
 import { analyse, versionId } from '../views/capture.js';
 
-export async function processResults(v, items) {
+/** `full`: the run covered the whole selection (sets the "last full check" date). */
+export async function processResults(v, items, { full = false } = {}) {
   const idx = v.index;
   const outcomes = [];
   const applied = [];
@@ -16,7 +17,7 @@ export async function processResults(v, items) {
     const site = idx.sites.find((s) => s.id === item.siteId);
     const base = { id: item.id, siteId: item.siteId, title: site?.title || item.requestedUrl };
     if (!site) { outcomes.push({ ...base, kind: 'skipped' }); continue; }
-    if (item.error) { outcomes.push({ ...base, kind: 'error', error: item.error }); continue; }
+    if (item.error) { outcomes.push({ ...base, kind: item.error === 'skipped' ? 'skipped' : 'error', error: item.error }); continue; }
     if (item.challenge) { outcomes.push({ ...base, kind: 'challenge' }); continue; }
     let a;
     try {
@@ -50,6 +51,7 @@ export async function processResults(v, items) {
   }
   if (applied.length && v.canWrite) {
     const n = (k) => outcomes.filter((o) => o.kind === k).length;
+    const finished = full && !outcomes.some((o) => o.kind === 'challenge' || o.kind === 'skipped');
     await v.store.update((x) => {
       for (const ap of applied) {
         const s = x.sites.find((y) => y.id === ap.siteId);
@@ -68,7 +70,7 @@ export async function processResults(v, items) {
           if (ap.ex.location && (!s.location || s.location.approx)) s.location = ap.ex.location;
         }
       }
-      x.settings.lastCheckAll = new Date().toISOString();
+      if (finished) x.settings.lastCheckAll = new Date().toISOString();
     }, `Check all: ${n('changed')} changed, ${n('removed')} no longer available, ${n('same')} unchanged`);
   }
   return outcomes;

@@ -14,7 +14,9 @@ function card(s, idx) {
       h('div', { class: 'title' }, s.title),
       h('div', { class: 'muted small' }, lv?.fields?.location || hostOf(s.url)),
       h('div', { class: 'price-row' }, h('span', { class: 'price' }, money(lv?.fields?.price)), changeBadge(priceSeries(s))),
-      h('div', { class: 'muted small' }, t('sites.versions', { n: s.versions.length }), ' · ', fmtDate(lv?.capturedAt || s.createdAt, false)),
+      h('div', { class: 'muted small' }, t('sites.versions', { n: s.versions.length }),
+        ' · ', `🔄 ${fmtDate(s.lastCheckedAt || lv?.capturedAt, false)}`,
+        ' · ', `★ ${fmtDate(lv?.capturedAt || s.createdAt, false)}`),
       interests.length ? h('div', { class: 'chips' }, interests.map((i) => chip(i))) : null,
     ),
   );
@@ -63,6 +65,10 @@ export default {
         v.updater ? h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`) : null,
       ),
       filterChips(idx, state.selected, draw),
+      h('p', { class: 'muted small' },
+        `🔄 ${t('sites.lastCheckAll', { date: fmtDate(idx.settings.lastCheckAll) })}`,
+        v.updater ? [' · ', h('a', { href: '#/check' }, t('sites.checkNow'))] : null,
+        ' · ', t('sites.legend')),
       grid,
     );
   },

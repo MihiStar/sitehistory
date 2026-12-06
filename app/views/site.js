@@ -236,8 +236,13 @@ export default {
         h('div', null,
           site.status === 'removed' ? h('p', { class: 'warn-box' }, `⛔ ${t('site.goneSince', { date: fmtDate(site.removedAt, false) })}`) : null,
           h('h1', null, site.title),
-          h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗')),
+          h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗'),
+          h('div', { class: 'dates small' },
+            h('span', null, `🔄 ${t('site.checkedAt')}: `, h('strong', null, fmtDate(site.lastCheckedAt || latest(site)?.capturedAt))),
+            h('span', null, `★ ${t('site.updatedAt')}: `, h('strong', null, fmtDate(latest(site)?.capturedAt))))),
         h('div', { class: 'actions' },
+          // Check just this page through the extension (opens the Check page, which starts right away).
+          v.updater ? h('a', { class: 'btn primary', href: `#/check?site=${site.id}`, title: t('site.checkHint') }, `🔄 ${t('site.check')}`) : null,
           site.versions.length > 1 ? h('a', { class: 'btn', href: `#/compare/${site.id}` }, `⇄ ${t('site.compare')}`) : null,
           v.updater ? h('button', { class: 'btn danger', disabled: ro, onclick: del }, t('common.delete')) : null)),
 

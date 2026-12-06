@@ -59,7 +59,7 @@ for (const f of files) {
 const dyn = ['mode.dev', 'mode.github', 'mode.static', 'mode.dev.hint', 'mode.github.hint', 'mode.static.hint',
   'sort.recent', 'sort.priceAsc', 'sort.priceDesc', 'sort.name', 'source.extension', 'source.paste', 'source.upload',
   'set.kind.extractor', 'set.kind.enricher', 'source.check',
-  'chk.k.changed', 'chk.k.same', 'chk.k.removed', 'chk.k.challenge', 'chk.k.error'];
+  'chk.k.changed', 'chk.k.same', 'chk.k.removed', 'chk.k.challenge', 'chk.k.error', 'chk.k.skipped'];
 for (const k of dyn) for (const lang of ['en', 'hu']) if (!(k in DICT[lang])) missing.push(`${lang}:${k}`);
 assert.deepEqual(missing, [], `missing translations:\n${missing.join('\n')}`);
 console.log(`✓ i18n (${Object.keys(DICT.en).length} keys)`);

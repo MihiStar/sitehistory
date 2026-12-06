@@ -4,6 +4,7 @@ const url = document.getElementById('url');
 const msg = document.getElementById('msg');
 
 url.value = await getAppUrl();
+document.getElementById('ver').textContent = `v${chrome.runtime.getManifest().version}`;
 
 const allowMsg = document.getElementById('allowMsg');
 const ALL = { origins: ['https://*/*', 'http://*/*'] };

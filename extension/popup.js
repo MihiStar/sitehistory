@@ -42,6 +42,7 @@ async function save(tab, appUrl) {
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const appUrl = await getAppUrl();
+  $('#ver').textContent = `v${chrome.runtime.getManifest().version}`;
   $('#title').textContent = tab?.title || '';
   $('#app').textContent = appUrl;
   $('#save').addEventListener('click', () => save(tab, appUrl));

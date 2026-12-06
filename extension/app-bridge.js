@@ -12,8 +12,7 @@
   const results = async () => (await chrome.storage.local.get('checkResults')).checkResults || [];
   const version = chrome.runtime.getManifest().version;
   const hello = async () => {
-    const { dailyCheck = false } = await chrome.storage.sync.get('dailyCheck');
-    post({ type: 'sh:bridge', version, features: ['check'], dailyCheck, queued: (await results()).length });
+    post({ type: 'sh:bridge', version, features: ['check', 'pause'], queued: (await results()).length });
   };
 
   window.addEventListener('message', async (e) => {
@@ -43,9 +42,15 @@
       case 'sh:checkStop':
         await chrome.runtime.sendMessage({ type: 'check-stop' });
         break;
+      case 'sh:checkContinue':
+        await chrome.runtime.sendMessage({ type: 'check-continue' });
+        break;
+      case 'sh:checkSkip':
+        await chrome.runtime.sendMessage({ type: 'check-skip' });
+        break;
       case 'sh:checkStatus': {
         const r = await chrome.runtime.sendMessage({ type: 'check-status' });
-        post({ type: 'sh:checkEvent', event: 'status', data: { running: !!r?.running, queued: (await results()).length } });
+        post({ type: 'sh:checkEvent', event: 'status', data: { ...r, queued: (await results()).length } });
         break;
       }
       case 'sh:checkResultsRequest':
@@ -56,10 +61,6 @@
         await chrome.storage.local.set({ checkResults: (await results()).filter((x) => !ids.has(x.id)) });
         break;
       }
-      case 'sh:setDaily':
-        await chrome.storage.sync.set({ dailyCheck: !!m.enabled });
-        await hello();
-        break;
       default:
     }
   });

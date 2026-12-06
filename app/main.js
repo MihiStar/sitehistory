@@ -4,7 +4,7 @@ import { StaticBackend, DevBackend, GitHubBackend } from './core/backends.js';
 import { Store, META_PATH } from './core/store.js';
 import { unlock, checkKey, sha256Hex, randomB64 } from './core/crypto.js';
 import { rememberKey, recallKey, forgetKey, loadConnection, saveConnection } from './core/keystore.js';
-import { initBridge } from './core/bridge.js';
+import { initBridge, bridge, EXPECTED_EXTENSION } from './core/bridge.js';
 import { enrichers } from './addons/index.js';
 import { routes } from './views/index.js';
 
@@ -132,8 +132,21 @@ function header(active) {
     updater
       ? h('a', { class: `badge ${badge}`, href: '#/settings', title: t(`mode.${app.mode}.hint`) }, `✏️ ${t(`mode.${app.mode}`)}`)
       : h('a', { class: 'badge view', href: '#/settings', title: t('role.viewerHint') }, `👁 ${t('role.viewer')}`),
+    extSlot(),
     langToggle(render),
     h('button', { class: 'btn ghost', title: t('lock.title'), onclick: () => app.lock() }, '🔒'));
+}
+
+/** Header warning when the installed extension is older than this app expects (updaters only). */
+function extSlot() {
+  const slot = h('span', { class: 'ext-slot' });
+  const fill = () => slot.replaceChildren(...(app.updater && bridge.outdated
+    ? [h('a', { class: 'badge warn', href: '#/check', title: t('ext.outdated', { have: bridge.version || '?', want: EXPECTED_EXTENSION }) },
+      `🧩 ${t('ext.badge', { v: bridge.version || '?' })}`)]
+    : []));
+  fill();
+  const off = bridge.on((ev) => { if (!slot.isConnected) off(); else if (ev === 'bridge') fill(); });
+  return slot;
 }
 
 let currentRoute = null;

@@ -65,9 +65,14 @@ The extension only hands captured pages to the address set in its options.
 ## Check all (re-check saved pages)
 Updaters get a **Check all** page. It sends the list of saved pages to the extension, which opens them one by one in a
 minimised window of your own browser (10–20 s apart, like a person browsing), captures each page, and the app saves a new
-version only when something changed. Pages taken off the website are marked **no longer available**. If a site shows a
-"verify you are human" page, the run stops and tells you – it is never bypassed. An optional **daily check** opens the
-page in a background tab about once a day (needs a remembered device in updater mode with a GitHub token).
+version only when something changed. Pages taken off the website are marked **no longer available**. Each listing also
+has a **Check** button for just that page. Checks are always started by you.
+
+If a site shows a "verify you are human" page (CAPTCHA), the run **pauses**: the window comes to the front, the
+extension icon shows "!" and a notification appears. You solve it yourself; once the listing loads, the run continues
+(or click *Continue* / *Skip this page* in the app). Nothing is ever solved automatically.
+
+The app shows the installed extension version and warns in the header when it is older than the app expects.
 
 A server-side bot (e.g. a GitHub Action) is not used on purpose: ingatlan.com is behind Cloudflare bot protection.
 
