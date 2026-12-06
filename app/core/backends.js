@@ -48,6 +48,10 @@ export class DevBackend extends StaticBackend {
 
 const API = 'https://api.github.com';
 
+const TOKEN_WRITE_HELP = 'The GitHub token can read but not write this repository. On GitHub → Settings → Developer settings → '
+  + 'Fine-grained tokens → edit the token: Repository access must include this repository and '
+  + 'Repository permissions → Contents must be "Read and write". Then paste the token again in Settings.';
+
 export class GitHubBackend {
   constructor({ owner, repo, branch = 'main', token }) {
     Object.assign(this, { owner, repo, branch, token });
@@ -88,14 +92,27 @@ export class GitHubBackend {
       body: JSON.stringify(body),
     });
     if (r.status === 409 || r.status === 422) throw new ConflictError(`Conflict writing ${path}`);
+    if (r.status === 403 || r.status === 404) throw new Error(TOKEN_WRITE_HELP);
     if (!r.ok) throw new Error(`GitHub: saving ${path} failed (HTTP ${r.status}) ${await r.text()}`);
     const j = await r.json();
     return { sha: j.content.sha };
   }
+  /**
+   * Checks that the token can really write. `permissions.push` on the repo describes the *account*,
+   * not a fine-grained token, so we create a tiny unreferenced git blob instead (needs Contents:
+   * write, adds no commit, and GitHub garbage-collects it).
+   */
   async test() {
     const r = await fetch(`${API}/repos/${this.owner}/${this.repo}`, { headers: this.headers(), cache: 'no-store' });
-    if (!r.ok) throw new Error(`GitHub: repository not reachable (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(`GitHub: repository not reachable (HTTP ${r.status}). Check user, repository and that the token includes this repository.`);
     const j = await r.json();
-    return { canPush: !!j.permissions?.push, private: j.private, defaultBranch: j.default_branch };
+    const w = await fetch(`${API}/repos/${this.owner}/${this.repo}/git/blobs`, {
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'sitehistory write check', encoding: 'utf-8' }),
+    });
+    if (w.status === 403 || w.status === 404) throw new Error(TOKEN_WRITE_HELP);
+    if (!w.ok) throw new Error(`GitHub: write check failed (HTTP ${w.status})`);
+    return { canPush: true, private: j.private, defaultBranch: j.default_branch };
   }
 }
