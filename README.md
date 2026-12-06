@@ -54,13 +54,33 @@ Open http://localhost:8787/. Saves go to `./data` and are committed to the local
 3. Open `https://<user>.github.io/<repo>/`, unlock, then Settings → *Storage & sync*: enter user, repository and a **fine-grained token** (Contents: read & write, only this repository). The token is stored on that device only, encrypted with your password.
 4. Without a token the app works read-only (handy on a phone just to look).
 
-### 5. Browser extension (Chrome / Edge)
+### 5. Browser extension
+One extension folder works in **Chrome, Edge, Firefox and Waterfox** (Manifest V3; Firefox ≥ 128).
+
+**Chrome / Edge**
 1. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**.
 2. **Load unpacked** → choose the `extension` folder.
 3. Extension **Options** → set the app address (`http://localhost:8787/` or your GitHub Pages address).
-4. On any page click the extension (or press **Alt+Shift+S**) → the app opens with the page ready to confirm.
 
-The extension only hands captured pages to the address set in its options.
+**Waterfox** (permanent install)
+1. `about:config` → set `xpinstall.signatures.required` to `false` (Waterfox allows unsigned add-ons).
+2. `npm run pack:extension` → creates `dist/sitehistory-<version>.xpi`.
+3. `about:addons` → ⚙ → **Install Add-on From File…** → choose the `.xpi`.
+4. Extension **Options** → set the app address, then click **Allow ingatlan.com and the SiteHistory app**.
+
+**Firefox**
+- *Quick test:* `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `extension/manifest.json`
+  (removed when Firefox restarts).
+- *Permanent:* regular Firefox only installs signed add-ons. Sign it for free as an **unlisted** (private) add-on at
+  addons.mozilla.org (Developer Hub → Submit a New Add-on → "On your own"), upload the `.xpi`, then install the signed
+  file. Firefox Developer Edition / Nightly can instead turn off `xpinstall.signatures.required` like Waterfox.
+- Then Options → set the app address and click **Allow ingatlan.com and the SiteHistory app** (Firefox asks for website
+  access separately from installing).
+
+Use: on any page click the extension (or press **Alt+Shift+S**) → the app opens with the page ready to confirm.
+The extension only hands captured pages to the address set in its options. After changing the extension files,
+reload it (Chrome: ↻ in `chrome://extensions`; Firefox/Waterfox: reinstall the new `.xpi`). The app warns when the
+installed extension is older than it expects.
 
 ## Check all (re-check saved pages)
 Updaters get a **Check all** page. It sends the list of saved pages to the extension, which opens them one by one in a

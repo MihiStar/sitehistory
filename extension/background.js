@@ -6,7 +6,9 @@
 // Nothing is ever solved or bypassed automatically.
 //
 // Chrome may stop this background script while it waits, so the run's state lives in
-// chrome.storage and every step is driven by events (page loaded, message from the app).
+// api.storage and every step is driven by events (page loaded, message from the app).
+
+import { api } from './common.js';
 
 const RUN = 'checkRun';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,27 +20,36 @@ function grab() {
   return { url: location.href, title: document.title, html: `<!DOCTYPE html>\n${document.documentElement.outerHTML}`, challenge };
 }
 
-const getRun = async () => (await chrome.storage.local.get(RUN))[RUN] || null;
-const setRun = (run) => (run ? chrome.storage.local.set({ [RUN]: run }) : chrome.storage.local.remove(RUN));
+const getRun = async () => (await api.storage.local.get(RUN))[RUN] || null;
+const setRun = (run) => (run ? api.storage.local.set({ [RUN]: run }) : api.storage.local.remove(RUN));
 
 async function notify(run, event, data) {
   if (run?.appTabId == null) return;
   try {
-    await chrome.tabs.sendMessage(run.appTabId, { type: 'sitehistory-check', event, data });
+    await api.tabs.sendMessage(run.appTabId, { type: 'sitehistory-check', event, data });
   } catch { /* app tab closed – results stay queued */ }
 }
 
 async function queueResult(item) {
-  const { checkResults = [] } = await chrome.storage.local.get('checkResults');
+  const { checkResults = [] } = await api.storage.local.get('checkResults');
   checkResults.push(item);
-  await chrome.storage.local.set({ checkResults });
+  await api.storage.local.set({ checkResults });
 }
 
 async function hasPermission(url) {
-  try { return await chrome.permissions.contains({ origins: [`${new URL(url).origin}/*`] }); } catch { return false; }
+  // Match patterns can't contain a port, so use scheme + host only.
+  try { const u = new URL(url); return await api.permissions.contains({ origins: [`${u.protocol}//${u.hostname}/*`] }); } catch { return false; }
 }
 
 const sameSite = (a, b) => { try { return new URL(a).hostname.replace(/^www\./, '') === new URL(b).hostname.replace(/^www\./, ''); } catch { return false; } };
+
+/** A minimised window for checking (browsers differ in which window options they accept). */
+async function createCheckWindow(url) {
+  for (const opts of [{ url, focused: false, state: 'minimized' }, { url, state: 'minimized' }, { url, focused: false }]) {
+    try { return await api.windows.create(opts); } catch { /* try the next combination */ }
+  }
+  return api.windows.create({ url });
+}
 
 /** Opens job number run.index (or finishes). */
 async function openCurrent(run) {
@@ -51,10 +62,10 @@ async function openCurrent(run) {
   }
   try {
     if (run.windowId != null) {
-      try { await chrome.tabs.update(run.tabId, { url: job.url }); } catch { run.windowId = null; }
+      try { await api.tabs.update(run.tabId, { url: job.url }); } catch { run.windowId = null; }
     }
     if (run.windowId == null) {
-      const win = await chrome.windows.create({ url: job.url, focused: false, state: 'minimized' });
+      const win = await createCheckWindow(job.url);
       run.windowId = win.id;
       run.tabId = win.tabs[0].id;
     }
@@ -87,20 +98,20 @@ async function next(run, wait = true) {
 }
 
 async function finish(run, stopReason) {
-  if (run.windowId != null) chrome.windows.remove(run.windowId).catch(() => {});
-  chrome.action.setBadgeText({ text: '' });
+  if (run.windowId != null) api.windows.remove(run.windowId).catch(() => {});
+  api.action.setBadgeText({ text: '' });
   await setRun(null);
-  await chrome.storage.local.set({ lastCheckRun: new Date().toISOString() });
+  await api.storage.local.set({ lastCheckRun: new Date().toISOString() });
   await notify(run, 'done', { stopReason, single: run.jobs.length === 1 });
 }
 
 async function pause(run) {
   run.paused = true;
   await setRun(run);
-  chrome.action.setBadgeBackgroundColor({ color: '#e8590c' });
-  chrome.action.setBadgeText({ text: '!' });
-  await chrome.windows.update(run.windowId, { state: 'normal', focused: true }).catch(() => {});
-  chrome.notifications?.create('sh-captcha', {
+  api.action.setBadgeBackgroundColor({ color: '#e8590c' });
+  api.action.setBadgeText({ text: '!' });
+  await api.windows.update(run.windowId, { state: 'normal', focused: true }).catch(() => {});
+  api.notifications?.create('sh-captcha', {
     type: 'basic',
     iconUrl: 'icon128.png',
     title: 'SiteHistory – check paused',
@@ -113,9 +124,9 @@ async function pause(run) {
 
 async function resumeWindow(run) {
   run.paused = false;
-  chrome.action.setBadgeText({ text: '' });
-  chrome.notifications?.clear('sh-captcha');
-  await chrome.windows.update(run.windowId, { state: 'minimized' }).catch(() => {});
+  api.action.setBadgeText({ text: '' });
+  api.notifications?.clear('sh-captcha');
+  await api.windows.update(run.windowId, { state: 'minimized' }).catch(() => {});
   await notify(run, 'resumed', {});
 }
 
@@ -130,7 +141,7 @@ async function onLoaded(tabId) {
     run = await getRun();
     if (!run || run.tabId !== tabId) return;
     const job = run.jobs[run.index];
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: grab });
+    const [{ result }] = await api.scripting.executeScript({ target: { tabId }, func: grab });
     if (result.challenge) {
       if (!run.paused) await pause(run);
       return;
@@ -154,17 +165,17 @@ async function onLoaded(tabId) {
   }
 }
 
-chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'complete') onLoaded(tabId); });
-chrome.windows.onRemoved.addListener(async (windowId) => {
+api.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'complete') onLoaded(tabId); });
+api.windows.onRemoved.addListener(async (windowId) => {
   const run = await getRun();
   if (run?.windowId === windowId) { run.windowId = null; run.tabId = null; await setRun(run); }
 });
-chrome.notifications?.onClicked.addListener(async () => {
+api.notifications?.onClicked.addListener(async () => {
   const run = await getRun();
-  if (run?.windowId != null) chrome.windows.update(run.windowId, { state: 'normal', focused: true });
+  if (run?.windowId != null) api.windows.update(run.windowId, { state: 'normal', focused: true });
 });
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     const run = await getRun();
     switch (msg?.type) {
@@ -183,7 +194,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // After solving a CAPTCHA (if it didn't continue by itself), or if a run got stuck.
         if (!run) return sendResponse({ ok: false });
         sendResponse({ ok: true });
-        if (run.tabId != null) { try { await chrome.tabs.get(run.tabId); return onLoaded(run.tabId); } catch { /* window closed */ } }
+        if (run.tabId != null) { try { await api.tabs.get(run.tabId); return onLoaded(run.tabId); } catch { /* window closed */ } }
         run.windowId = null;
         run.tabId = null;
         return openCurrent(run);
@@ -207,5 +218,3 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true; // async sendResponse
 });
 
-// No automatic/daily checks: clean up the alarm older versions created.
-chrome.alarms?.clearAll?.();

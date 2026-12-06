@@ -7,3 +7,5 @@ node_modules/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+# Packed extension files (npm run pack:extension)
+dist/
