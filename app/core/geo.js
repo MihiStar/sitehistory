@@ -71,6 +71,48 @@ export function streetViewUrl(loc, street = null) {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}${extra}`;
 }
 
+// ---- OpenStreetMap Overpass (stops, streets) -------------------------------------------------
+// Public, free servers that are sometimes overloaded. When busy they answer with an XML/HTML error
+// page instead of JSON (often still with HTTP 200), so every answer is checked before use.
+export const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // last resort (VK); only gets a listing's coordinates
+];
+
+export class OverpassBusyError extends Error {
+  constructor(detail) {
+    super(`Overpass busy: ${detail}`);
+    this.code = 'overpass-busy';
+  }
+}
+
+/** Runs an Overpass query (must use [out:json]); tries each server with a 15 s limit. */
+export async function overpassQuery(query, { timeoutMs = 15000 } = {}) {
+  let detail = 'no answer';
+  for (const server of OVERPASS_SERVERS) {
+    try {
+      const r = await fetch(server, { method: 'POST', body: new URLSearchParams({ data: query }), signal: AbortSignal.timeout(timeoutMs) });
+      const text = await r.text();
+      if (r.ok && /^\s*\{/.test(text)) {
+        const json = JSON.parse(text);
+        // Overpass can also report a timeout inside an otherwise valid JSON answer.
+        if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark) && !json.elements?.length) {
+          detail = json.remark;
+          continue;
+        }
+        return json;
+      }
+      // Error page: keep its short explanation (e.g. "rate_limited", "Dispatcher: timeout").
+      detail = `HTTP ${r.status} ${(/<p><strong[^>]*>Error<\/strong>:\s*([^<]+)/.exec(text)?.[1] || /<remark>\s*([^<]+)/.exec(text)?.[1] || '').trim()}`.trim();
+    } catch (e) {
+      detail = e.name === 'TimeoutError' ? 'timeout' : String(e.message || e);
+    }
+  }
+  throw new OverpassBusyError(detail);
+}
+
 /** The street's name word from an address: "Csömör, Ibolya u. 7, 2141" → "ibolya". */
 export function streetKey(address) {
   const m = /([A-Za-zÀ-ž][A-Za-zÀ-ž.\- ]*?)\s+(u\.|utca|út|útja|krt\.?|körút|tér|köz|sor|sétány|dűlő|lakónegyed|ltp\.?|lakótelep|fasor|park)(?=[\s,.\d]|$)/i
@@ -109,16 +151,7 @@ export function bearing(a, b) {
  */
 export async function streetViewPoint(loc, address = null) {
   const q = `[out:json][timeout:15];way(around:120,${loc.lat},${loc.lng})[highway~"^(residential|living_street|unclassified|tertiary|secondary|primary|service|pedestrian|road)$"];out tags geom;`;
-  let json = null;
-  let lastErr = null;
-  for (const server of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-    try {
-      const r = await fetch(server, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(15000) });
-      if (r.ok) { json = await r.json(); break; }
-      lastErr = new Error(`Street lookup failed (HTTP ${r.status})`);
-    } catch (e) { lastErr = e; }
-  }
-  if (!json) throw lastErr;
+  const json = await overpassQuery(q);
   const ways = json.elements.filter((w) => w.geometry?.length > 1);
   const key = streetKey(address);
   const candidates = (key && ways.filter((w) => (w.tags?.name || '').toLowerCase().includes(key))) || [];

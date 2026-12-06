@@ -7,11 +7,10 @@
 import { h, toast, fmtDate } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
 import { DEST_COLORS } from '../core/mapkit.js';
-import { addressText } from '../core/geo.js';
+import { addressText, overpassQuery } from '../core/geo.js';
 
 const ID = 'location-insights';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 export const TRANSIT_TYPES = {
   metro: { icon: 'Ⓜ️', label: { en: 'Metro', hu: 'Metró' } },
@@ -64,19 +63,7 @@ function typeFromStop(tags) {
   return null;
 }
 
-async function overpass(query) {
-  let lastErr;
-  for (const url of OVERPASS) {
-    try {
-      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }) });
-      if (r.ok) return await r.json();
-      lastErr = new Error(`Overpass HTTP ${r.status}`);
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  throw lastErr;
-}
+const overpass = (query) => overpassQuery(query, { timeoutMs: 25000 });
 
 export async function nearbyTransit(loc) {
   const p = `${loc.lat},${loc.lng}`;
@@ -157,33 +144,40 @@ export default {
   },
 
   /** Returns fresh data for site.addonData['location-insights']; reuses whatever is still valid. */
-  async enrich(site, { index }) {
+  /**
+   * `force` (Refresh button): look everything up again. If a lookup fails, the last good result for
+   * the same pin is kept (marked stale) instead of being replaced by the error.
+   */
+  async enrich(site, { index, force = false }) {
     const loc = site.location;
     if (!loc) return null;
     const prev = site.addonData?.[ID] || {};
     const sameFrom = prev.from?.lat === loc.lat && prev.from?.lng === loc.lng;
     const now = new Date().toISOString();
+    const errText = (e) => (e?.code === 'overpass-busy' ? 'overpass-busy' : String(e?.message || e));
     const routes = {};
     for (const d of index.destinations) {
       if (d.lat == null || d.lng == null) continue;
       const key = `${d.lat},${d.lng}`;
       const old = sameFrom ? prev.routes?.[d.id] : null;
-      if (old && old.key === key && !old.error) {
-        routes[d.id] = old;
+      const oldGood = old && old.key === key && !old.error ? old : null;
+      if (oldGood && !force) {
+        routes[d.id] = oldGood;
         continue;
       }
       try {
         routes[d.id] = { ...(await carRoute(loc, d)), key, computedAt: now };
       } catch (e) {
-        routes[d.id] = { error: String(e.message || e), key };
+        routes[d.id] = oldGood ? { ...oldGood, stale: true } : { error: errText(e), key };
       }
     }
-    let transit = sameFrom && prev.transit && !prev.transit.error ? prev.transit : null;
+    const oldTransit = sameFrom && prev.transit && !prev.transit.error ? prev.transit : null;
+    let transit = oldTransit && !force ? oldTransit : null;
     if (!transit) {
       try {
         transit = { ...(await nearbyTransit(loc)), computedAt: now };
       } catch (e) {
-        transit = { error: String(e.message || e), computedAt: now };
+        transit = oldTransit ? { ...oldTransit, stale: true, lastError: errText(e) } : { error: errText(e), computedAt: now };
       }
     }
     return { from: { lat: loc.lat, lng: loc.lng }, routes, transit, trips: prev.trips || {}, updatedAt: now };
@@ -275,9 +269,10 @@ export default {
     const transitBox = h('div', { class: 'transit' });
     const tr = data?.transit;
     if (!data) transitBox.append(h('p', { class: 'muted' }, t('li.notYet')));
-    else if (tr?.error) transitBox.append(h('p', { class: 'error' }, `⚠ ${tr.error}`));
+    else if (tr?.error) transitBox.append(h('p', { class: 'warn-box small' }, `⚠ ${tr.error === 'overpass-busy' || /JSON|Overpass/i.test(tr.error) ? t('li.busy') : tr.error}`));
     else if (!tr?.stops?.length) transitBox.append(h('p', { class: 'muted' }, t('li.noStops')));
     else {
+      if (tr.stale) transitBox.append(h('p', { class: 'muted small' }, `⚠ ${t('li.stale', { date: fmtDate(tr.computedAt, false) })}`));
       for (const type of ORDER) {
         const list = tr.stops.filter((s) => s.type === type);
         if (!list.length) continue;

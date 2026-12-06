@@ -81,10 +81,7 @@ const app = {
     for (const addon of enrichers(this.store.index)) {
       const site = this.store.index.sites.find((s) => s.id === id);
       if (!site?.location) return;
-      const input = force
-        ? { ...site, addonData: { ...site.addonData, [addon.id]: { trips: site.addonData?.[addon.id]?.trips } } }
-        : site;
-      const result = await addon.enrich(input, { index: this.store.index });
+      const result = await addon.enrich(site, { index: this.store.index, force });
       if (!result) continue;
       if (!this.store.canWrite) {
         site.addonData[addon.id] = result; // show it, but it can't be saved
