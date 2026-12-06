@@ -123,7 +123,7 @@ button.chip { cursor: pointer; }
 .site-head h1 { margin-bottom: .2rem; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; }
-@media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 table { border-collapse: collapse; width: 100%; }
 table.kv th { text-align: left; font-weight: 500; color: var(--muted); padding: .3rem .8rem .3rem 0; width: 40%; vertical-align: top; }
 table.kv td { padding: .3rem 0; vertical-align: top; }
@@ -155,8 +155,8 @@ svg.chart .pt.manual { fill: var(--card); stroke: var(--accent); stroke-width: 2
 .loc-hit { white-space: normal; text-align: left; width: 100%; justify-content: flex-start; }
 .loc-hit:hover { background: var(--bg); }
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: .8rem; }
-@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
-.map-side { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; display: flex; flex-direction: column; min-height: 0; }
+@media (max-width: 900px) { .map-layout { grid-template-columns: minmax(0, 1fr); } }
+.map-side { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; display: flex; flex-direction: column; min-height: 0; }
 .map-side .row { margin: 0 0 .4rem; }
 .map-list { overflow-y: auto; max-height: calc(100vh - 290px); min-height: 200px; }
 .map-row { display: flex; align-items: center; gap: .5rem; padding: .35rem; border-radius: 8px; cursor: pointer; }
@@ -233,29 +233,43 @@ iframe.snap { width: 100%; height: 70vh; border: 1px solid var(--line); border-r
 .toast.warn { border-left-color: var(--warn); }
 .toast.error { border-left-color: var(--err); }
 
-/* ---- Phones: read-only use is the goal; keep things on one line and the map a sensible size ---- */
+/* Phone menu (☰): hidden on wide screens */
+.mnav { display: none; position: relative; }
+.mnav summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem; padding: .3rem .55rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); white-space: nowrap; }
+.mnav summary::-webkit-details-marker { display: none; }
+.mnav-icon { font-size: 1.15rem; line-height: 1; }
+.mnav-current { font-weight: 600; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+.mnav-panel { position: absolute; right: 0; top: calc(100% + .35rem); min-width: 210px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: .35rem; display: flex; flex-direction: column; z-index: 1100; }
+.mnav-panel a { padding: .55rem .7rem; border-radius: 8px; text-decoration: none; color: var(--text); }
+.mnav-panel a.active, .mnav-panel a:hover { background: var(--bg); font-weight: 600; }
+.mnav-panel hr { border: 0; border-top: 1px solid var(--line); margin: .3rem 0; width: 100%; }
+.mnav-panel .btn { justify-content: flex-start; width: 100%; }
+
+/* ---- Phones: read-only use is the goal; everything fits the screen width ---- */
 @media (max-width: 700px) {
   body { font-size: 14px; }
-  .wide-only { display: none; }
-  .top { flex-wrap: nowrap; gap: .3rem; padding: .35rem .5rem; }
+  .wide-only, .desk-only, .desk-nav { display: none !important; }
+  .mnav { display: block; }
+  .top { flex-wrap: nowrap; gap: .4rem; padding: .35rem .6rem; }
   .top .brand { margin-right: 0; font-size: 1.15rem; }
-  .top nav { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .top nav::-webkit-scrollbar { display: none; }
-  .top nav a { padding: .3rem .5rem; white-space: nowrap; font-size: .9rem; }
-  .top .spacer { display: none; }
-  .top .btn, .top .badge { padding: .2rem .35rem; flex: none; }
-  .main { padding: .6rem; }
+  .top .badge { padding: .2rem .4rem; flex: none; }
+  .main { padding: .6rem; max-width: 100vw; }
   h1 { font-size: 1.2rem; }
   .card { padding: .7rem; }
-  .chips.filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .2rem; }
+  .chips.filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .2rem;
+    mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
   .chips.filter::-webkit-scrollbar { display: none; }
   .chips.filter .chip { flex: none; }
   .filter-hint { display: none; }
   .toolbar input[type=search] { flex-basis: 100%; }
-  .big-map { height: 52vh; min-height: 280px; }
+  .map-layout { grid-template-columns: minmax(0, 1fr); }
+  .big-map { height: 52vh; min-height: 280px; width: 100%; }
   .map-list { max-height: none; }
   .pin-panel, .map-page .toolbar .check { display: none; }
   .legend { gap: .3rem .8rem; }
   .site-head h1 { font-size: 1.15rem; }
   .price-row.big .price { font-size: 1.3rem; }
-  
+  .mini-map { height: 260px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  table.kv th { width: 45%; }
+}

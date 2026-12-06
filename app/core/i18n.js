@@ -129,6 +129,7 @@ const dict = {
     'site.pinMoved': 'Location saved – updating routes…',
 
     'nav.check': 'Check all',
+    'nav.menu': 'Menu',
     'chk.titleOne': 'Check this page',
     'chk.startOne': 'Check now',
     'chk.pausedTitle': 'Paused – the website wants to verify you are human',
@@ -456,6 +457,7 @@ const dict = {
     'site.pinMoved': 'Helyszín mentve – útvonalak frissítése…',
 
     'nav.check': 'Ellenőrzés',
+    'nav.menu': 'Menü',
     'chk.titleOne': 'Az oldal ellenőrzése',
     'chk.startOne': 'Ellenőrzés most',
     'chk.pausedTitle': 'Szünet – a weboldal emberi ellenőrzést kér',
