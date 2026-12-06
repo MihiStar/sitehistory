@@ -154,8 +154,30 @@ svg.chart .pt.manual { fill: var(--card); stroke: var(--accent); stroke-width: 2
 .loc-list li { padding: 0; }
 .loc-hit { white-space: normal; text-align: left; width: 100%; justify-content: flex-start; }
 .loc-hit:hover { background: var(--bg); }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: .8rem; }
+@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+.map-side { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; display: flex; flex-direction: column; min-height: 0; }
+.map-side .row { margin: 0 0 .4rem; }
+.map-list { overflow-y: auto; max-height: calc(100vh - 290px); min-height: 200px; }
+.map-row { display: flex; align-items: center; gap: .5rem; padding: .35rem; border-radius: 8px; cursor: pointer; }
+.map-row:hover, .map-row.focus { background: var(--bg); }
+.map-row.focus { outline: 2px solid var(--accent); }
+.map-row-thumb { width: 54px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; background: var(--bg); display: grid; place-items: center; }
+.map-row-text { flex: 1; min-width: 0; }
+.map-row-text .title { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-row .dot { flex: none; }
+.leaflet-tooltip.pin-tip-wrap { padding: 0; border-radius: 10px; overflow: hidden; }
+.pin-tip { width: 230px; display: flex; flex-direction: column; gap: .15rem; padding-bottom: .45rem; white-space: normal; font-size: .85rem; }
+.pin-tip img, .pin-tip-empty { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #eee; display: grid; place-items: center; font-size: 2rem; }
+.pin-tip > *:not(img):not(.pin-tip-empty) { padding: 0 .55rem; }
+.map-popup .pin-tip { width: 240px; }
+.pin-panel { margin-bottom: .8rem; padding: .6rem .9rem; }
+.pin-panel summary { cursor: pointer; font-weight: 600; }
+ol.pin-order { margin: .3rem 0; padding-left: 1.4rem; }
+ol.pin-order li { padding: .1rem 0; }
+.dest-sq { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 4px; color: #fff; font-size: .7rem; font-weight: 700; vertical-align: middle; }
 .mini-map { height: 340px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
-.big-map { height: calc(100vh - 230px); min-height: 420px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+.big-map { height: calc(100vh - 250px); min-height: 420px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .5rem; }
 .dot { display: inline-block; width: .75rem; height: .75rem; border-radius: 50%; vertical-align: middle; }
 .dot.hollow { border: 2px solid var(--muted); }

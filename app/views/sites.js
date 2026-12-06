@@ -54,7 +54,9 @@ export default {
         .filter((s) => !q || `${s.title} ${s.url} ${latest(s)?.fields?.location || ''} ${s.notes}`.toLowerCase().includes(q))
         .sort(sorters[state.sort]);
       grid.replaceChildren(...(list.length ? list.map((s) => card(s, idx)) : [h('p', { class: 'muted' }, t('sites.noMatch'))]));
+      count.textContent = t('sites.count', { shown: list.length, total: idx.sites.length });
     };
+    const count = h('strong', { class: 'count' });
     draw();
     return h('div', null,
       h('div', { class: 'toolbar' },
@@ -66,6 +68,7 @@ export default {
       ),
       filterChips(idx, state.filter, draw),
       h('p', { class: 'muted small' },
+        count, ' · ',
         `🔄 ${t('sites.lastCheckAll', { date: fmtDate(idx.settings.lastCheckAll) })}`,
         v.updater ? [' · ', h('a', { href: '#/check' }, t('sites.checkNow'))] : null,
         ' · ', t('sites.legend')),

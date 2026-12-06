@@ -59,7 +59,9 @@ export default {
         }, c.label, state.sortKey === c.key ? (state.dir > 0 ? ' ▲' : ' ▼') : '')))),
         h('tbody', null, rows.map((s) => h('tr', null, cols.map((c) => h('td', null, c.fmt(c.value(s), s))))))));
       if (!rows.length) wrap.append(h('p', { class: 'muted' }, t('sites.noMatch')));
+      count.textContent = t('sites.count', { shown: rows.length, total: idx.sites.length });
     };
+    const count = h('strong', { class: 'count small' });
     const exportCsv = () => {
       const esc = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
       const lines = [cols.map((c) => esc(c.label)).join(';')];
@@ -68,7 +70,7 @@ export default {
     };
     draw();
     return h('div', null,
-      h('div', { class: 'toolbar' }, h('h1', null, t('table.title')), h('span', { class: 'spacer' }),
+      h('div', { class: 'toolbar' }, h('h1', null, t('table.title')), count, h('span', { class: 'spacer' }),
         h('button', { class: 'btn', onclick: exportCsv }, `⬇ ${t('table.csv')}`)),
       filterChips(idx, state.filter, draw),
       wrap,

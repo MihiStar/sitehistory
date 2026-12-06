@@ -6,6 +6,7 @@ import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeoc
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { chip, siteChips, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 import { allTags, autoTags } from '../core/autotags.js';
+import { pinColor } from '../core/pins.js';
 
 export async function openSnapshot(v, site, version) {
   const body = h('div', { class: 'muted' }, t('common.loading'));
@@ -156,7 +157,7 @@ function locationMap(v, site) {
           .bindTooltip(`${s.name}${s.lines.length ? ` (${s.lines.slice(0, 8).join(', ')})` : ''} · ${s.dist} m`);
       }
       const place = (ll) => setLocation(v, site, { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) });
-      const color = safeColor(v.index.interests.find((i) => i.id === allTags(site, v.index)[0])?.color || '#e8590c');
+      const color = pinColor(site, v.index);
       if (loc) {
         const m = Lf.marker([loc.lat, loc.lng], { draggable: v.canWrite, icon: pinIcon(Lf, color, { size: 24, exact: !loc.approx }), zIndexOffset: 1000 }).addTo(map);
         m.bindTooltip(loc.approx ? (v.updater ? t('site.pinApprox') : t('site.approxViewer')) : t('site.pinExact'));

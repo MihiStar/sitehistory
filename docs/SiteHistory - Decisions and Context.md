@@ -112,6 +112,13 @@ All decisions 2026-12-06 unless noted. Each line: what was chosen – why.
   ingatlan.com's own eligibility flags · *Ingatlan.com* by website.
 - ingatlan.com's loan flags don't count as a page change (no extra versions); unchanged checks refresh them.
 
+### Map
+- **Pin colours:** one default colour for all pins; you choose tags that recolour pins and their priority
+  (e.g. *Tetszik* above *Nézzük meg*). Auto-tags count too. Set on the Map page → 🎨 Pin colours.
+- **Hover preview:** photo, price, size and rooms when hovering a pin or a row in the list.
+- **Listing list beside the map** follows the tag filter, shows "X of Y listings · Z on the map", sortable;
+  click a row to zoom to its pin. Sites and Compare all also show "X of Y listings".
+
 ### Interface
 - **Hungarian / English**, switchable.
 - Ask-don't-assume: design questions are asked during development.
