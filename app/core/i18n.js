@@ -48,6 +48,10 @@ const dict = {
     'sort.name': 'Name',
 
     'filter.all': 'All',
+    'filter.off': 'Click: show only these',
+    'filter.inc': 'Shown only these – click again to hide these instead',
+    'filter.exc': 'Hidden – click again to clear',
+    'filter.hint': 'click: ✓ only · again: ✕ exclude · again: off',
     'interest.none': 'No interests yet – create one below.',
     'interest.new': 'New interest…',
     'interest.color': 'Colour',
@@ -335,6 +339,10 @@ const dict = {
     'sort.name': 'Név',
 
     'filter.all': 'Mind',
+    'filter.off': 'Kattintás: csak ezek',
+    'filter.inc': 'Csak ezek látszanak – kattints újra, hogy inkább ezek legyenek elrejtve',
+    'filter.exc': 'Elrejtve – kattints újra a törléshez',
+    'filter.hint': 'kattintás: ✓ csak ezek · újra: ✕ kizárás · újra: ki',
     'interest.none': 'Még nincs érdeklődési kör – hozz létre egyet lent.',
     'interest.new': 'Új érdeklődési kör…',
     'interest.color': 'Szín',

@@ -1,8 +1,8 @@
 import { h, money, fmtDate, latest, priceSeries, hostOf } from '../core/util.js';
 import { t } from '../core/i18n.js';
-import { filterChips, matchesFilter, changeBadge, chip } from './components.js';
+import { makeFilter, filterChips, matchesFilter, changeBadge, chip } from './components.js';
 
-const state = { selected: new Set(), q: '', sort: 'recent' };
+const state = { filter: makeFilter(), q: '', sort: 'recent' };
 
 function card(s, idx) {
   const lv = latest(s);
@@ -50,7 +50,7 @@ export default {
     const draw = () => {
       const q = state.q.toLowerCase();
       const list = idx.sites
-        .filter((s) => matchesFilter(s, state.selected))
+        .filter((s) => matchesFilter(s, state.filter))
         .filter((s) => !q || `${s.title} ${s.url} ${latest(s)?.fields?.location || ''} ${s.notes}`.toLowerCase().includes(q))
         .sort(sorters[state.sort]);
       grid.replaceChildren(...(list.length ? list.map((s) => card(s, idx)) : [h('p', { class: 'muted' }, t('sites.noMatch'))]));
@@ -64,7 +64,7 @@ export default {
         h('span', { class: 'spacer' }),
         v.updater ? h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`) : null,
       ),
-      filterChips(idx, state.selected, draw),
+      filterChips(idx, state.filter, draw),
       h('p', { class: 'muted small' },
         `🔄 ${t('sites.lastCheckAll', { date: fmtDate(idx.settings.lastCheckAll) })}`,
         v.updater ? [' · ', h('a', { href: '#/check' }, t('sites.checkNow'))] : null,

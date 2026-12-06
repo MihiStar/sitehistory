@@ -10,23 +10,44 @@ export function chip(interest, { active = true, onclick } = {}) {
   }, interest.name);
 }
 
-/** Interest filter chips. `selected` is a Set of interest ids; empty means "all". */
-export function filterChips(index, selected, onChange) {
+/** A tag filter: `inc` = must have one of these (empty = any), `exc` = must have none of these. */
+export const makeFilter = (inc = [], exc = []) => ({ inc: new Set(inc), exc: new Set(exc) });
+
+/**
+ * Interest filter chips. Each click cycles a chip: off → ✓ include → ✕ exclude → off.
+ * "All" clears both.
+ */
+export function filterChips(index, filter, onChange) {
   const wrap = h('div', { class: 'chips filter' });
   const draw = () => {
+    const none = filter.inc.size === 0 && filter.exc.size === 0;
     wrap.replaceChildren(
-      h('button', { type: 'button', class: `chip all ${selected.size === 0 ? 'on' : ''}`, onclick: () => { selected.clear(); draw(); onChange(); } }, t('filter.all')),
-      ...index.interests.map((i) => chip(i, {
-        active: selected.has(i.id),
-        onclick: () => { selected.has(i.id) ? selected.delete(i.id) : selected.add(i.id); draw(); onChange(); },
-      })),
+      h('button', { type: 'button', class: `chip all ${none ? 'on' : ''}`, onclick: () => { filter.inc.clear(); filter.exc.clear(); draw(); onChange(); } }, t('filter.all')),
+      ...index.interests.map((i) => {
+        const state = filter.inc.has(i.id) ? 'inc' : filter.exc.has(i.id) ? 'exc' : 'off';
+        return h('button', {
+          type: 'button',
+          class: `chip ${state === 'inc' ? 'on' : ''} ${state === 'exc' ? 'exc' : ''}`,
+          style: { '--c': safeColor(i.color) },
+          title: t(`filter.${state}`),
+          onclick: () => {
+            if (state === 'off') filter.inc.add(i.id);
+            else if (state === 'inc') { filter.inc.delete(i.id); filter.exc.add(i.id); } else filter.exc.delete(i.id);
+            draw();
+            onChange();
+          },
+        }, state === 'inc' ? `✓ ${i.name}` : state === 'exc' ? `✕ ${i.name}` : i.name);
+      }),
+      index.interests.length ? h('span', { class: 'muted small filter-hint' }, t('filter.hint')) : null,
     );
   };
   draw();
   return wrap;
 }
 
-export const matchesFilter = (site, selected) => selected.size === 0 || site.interests.some((id) => selected.has(id));
+export const matchesFilter = (site, filter) =>
+  (filter.inc.size === 0 || site.interests.some((id) => filter.inc.has(id)))
+  && !site.interests.some((id) => filter.exc.has(id));
 
 const PALETTE = ['#e8590c', '#1971c2', '#2f9e44', '#9c36b5', '#c2255c', '#0c8599', '#f08c00', '#5c940d'];
 export const randomColor = () => PALETTE[Math.floor(Math.random() * PALETTE.length)];

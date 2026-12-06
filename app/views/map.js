@@ -4,9 +4,9 @@ import { h, money, latest, safeColor, toast } from '../core/util.js';
 import { t } from '../core/i18n.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
-import { filterChips, matchesFilter } from './components.js';
+import { makeFilter, filterChips, matchesFilter } from './components.js';
 
-const state = { selected: new Set(), focus: null, editPins: false, view: null };
+const state = { filter: makeFilter(), focus: null, editPins: false, view: null };
 
 export default {
   render(v) {
@@ -24,7 +24,7 @@ export default {
         if (d.lat == null) return;
         Lf.marker([d.lat, d.lng], { icon: destIcon(Lf, i), zIndexOffset: 500 }).addTo(layers).bindTooltip(`${i + 1}. ${d.label}`);
       });
-      const visible = idx.sites.filter((s) => s.location && matchesFilter(s, state.selected));
+      const visible = idx.sites.filter((s) => s.location && matchesFilter(s, state.filter));
       for (const s of visible) {
         const color = safeColor(idx.interests.find((i) => i.id === s.interests[0])?.color || '#e8590c');
         const focused = state.focus === s.id;
@@ -87,7 +87,7 @@ export default {
     const noLoc = idx.sites.filter((s) => !s.location).length;
     return h('div', { class: 'map-page' },
       h('div', { class: 'toolbar' }, h('h1', null, t('map.title')), h('span', { class: 'spacer' }), v.updater ? editToggle : null),
-      filterChips(idx, state.selected, draw),
+      filterChips(idx, state.filter, draw),
       el,
       h('div', { class: 'legend small muted' },
         idx.destinations.map((d, i) => h('span', null, h('span', { class: 'dot', style: { background: DEST_COLORS[i % DEST_COLORS.length] } }), ` ${i + 1}. ${d.label}`)),

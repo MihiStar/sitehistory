@@ -93,6 +93,8 @@ details.help summary { cursor: pointer; color: var(--accent); }
 button.chip { cursor: pointer; }
 .chip.on { background: var(--c); color: #fff; }
 .chip.all { --c: var(--muted); }
+.chip.exc { border-style: dashed; text-decoration: line-through; opacity: .85; }
+.filter-hint { align-self: center; margin-left: .3rem; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .site-card { padding: 0; overflow: hidden; text-decoration: none; color: inherit; display: flex; flex-direction: column; margin: 0; transition: border-color .15s; }

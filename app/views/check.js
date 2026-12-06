@@ -6,7 +6,7 @@ import { h, money, fmtDate, toast } from '../core/util.js';
 import { t } from '../core/i18n.js';
 import { bridge, EXPECTED_EXTENSION } from '../core/bridge.js';
 import { processResults } from '../core/checker.js';
-import { filterChips, matchesFilter } from './components.js';
+import { makeFilter, filterChips, matchesFilter } from './components.js';
 
 const PACE = [10000, 20000]; // gentle: 10–20 s between pages
 const PREFS = 'sh.check';
@@ -27,11 +27,12 @@ export default {
     const idx = v.index;
     const single = query.site ? idx.sites.find((s) => s.id === query.site) : null;
     const prefs = loadPrefs();
-    const selected = new Set((prefs.interests || []).filter((id) => idx.interests.some((i) => i.id === id)));
+    const known = (ids) => (ids || []).filter((id) => idx.interests.some((i) => i.id === id));
+    const filter = makeFilter(known(prefs.interests), known(prefs.exclude));
     let skipRemoved = prefs.skipRemoved !== false;
-    const savePrefs = () => localStorage.setItem(PREFS, JSON.stringify({ interests: [...selected], skipRemoved }));
+    const savePrefs = () => localStorage.setItem(PREFS, JSON.stringify({ interests: [...filter.inc], exclude: [...filter.exc], skipRemoved }));
 
-    const jobs = () => (single ? [single] : idx.sites.filter((s) => matchesFilter(s, selected) && !(skipRemoved && s.status === 'removed')))
+    const jobs = () => (single ? [single] : idx.sites.filter((s) => matchesFilter(s, filter) && !(skipRemoved && s.status === 'removed')))
       .map((s) => ({ siteId: s.id, url: s.url }));
     const ready = () => v.canWrite && bridge.canCheck && !bridge.outdated;
 
@@ -163,7 +164,7 @@ export default {
         v.canWrite ? null : h('p', { class: 'warn-box' }, t('common.readonly')),
         single ? null : [
           h('h3', null, t('chk.which')),
-          filterChips(idx, selected, () => { savePrefs(); update(); }),
+          filterChips(idx, filter, () => { savePrefs(); update(); }),
           h('label', { class: 'check' }, skip, ' ', t('chk.skipRemoved')),
         ],
         count,

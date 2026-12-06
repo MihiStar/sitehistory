@@ -3,9 +3,9 @@
 import { h, fmtDate, fmtValue, latest, priceSeries, pct, downloadText } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
 import { allFieldDefs, enrichers } from '../addons/index.js';
-import { filterChips, matchesFilter } from './components.js';
+import { makeFilter, filterChips, matchesFilter } from './components.js';
 
-const state = { selected: new Set(), sortKey: 'price', dir: 1 };
+const state = { filter: makeFilter(), sortKey: 'price', dir: 1 };
 
 function columns(idx) {
   const cols = [
@@ -43,7 +43,7 @@ export default {
     const wrap = h('div', { class: 'table-wrap' });
     const rowsFor = () => {
       const col = cols.find((c) => c.key === state.sortKey) || cols[1];
-      return idx.sites.filter((s) => matchesFilter(s, state.selected))
+      return idx.sites.filter((s) => matchesFilter(s, state.filter))
         .sort((a, b) => {
           const va = col.value(a), vb = col.value(b);
           if (va == null || vb == null) return compareValues(va, vb); // empty values always last
@@ -70,7 +70,7 @@ export default {
     return h('div', null,
       h('div', { class: 'toolbar' }, h('h1', null, t('table.title')), h('span', { class: 'spacer' }),
         h('button', { class: 'btn', onclick: exportCsv }, `⬇ ${t('table.csv')}`)),
-      filterChips(idx, state.selected, draw),
+      filterChips(idx, state.filter, draw),
       wrap,
       h('p', { class: 'muted small' }, t('table.hint')),
     );
