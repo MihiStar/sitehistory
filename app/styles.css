@@ -125,6 +125,10 @@ svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; }
 svg.chart .pt { fill: var(--accent); }
 svg.chart .pt.manual { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
 
+.loc-box .grow { flex: 1 1 240px; }
+.loc-list li { padding: 0; }
+.loc-hit { white-space: normal; text-align: left; width: 100%; justify-content: flex-start; }
+.loc-hit:hover { background: var(--bg); }
 .mini-map { height: 340px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
 .big-map { height: calc(100vh - 230px); min-height: 420px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .5rem; }

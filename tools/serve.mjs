@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = Number(process.env.PORT || 8787);
+const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) || process.env.PORT || 8787);
 const AUTO_COMMIT = !process.argv.includes('--no-commit');
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

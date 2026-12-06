@@ -2,6 +2,7 @@ import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, saf
 import { t, L } from '../core/i18n.js';
 import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
+import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 
@@ -21,6 +22,54 @@ export async function openSnapshot(v, site, version) {
   }
 }
 
+/** Saves an exact location for the site and recalculates routes and transit. */
+async function setLocation(v, site, { lat, lng, label = null }) {
+  if (!v.canWrite) return toast(t('common.readonly'), 'warn');
+  await v.updateSite(site.id, (s) => {
+    s.location = { lat, lng, approx: false, label: label || s.location?.label || null, address: label || null };
+  }, `Set location for ${site.title}`);
+  toast(t('site.pinMoved'), 'ok');
+  v.enrichSite(site.id).catch((e) => toast(e.message, 'error'));
+}
+
+/** Type an address, coordinates or a Google Maps link to place the pin exactly. */
+function addressBox(v, site) {
+  const input = h('input', { type: 'text', placeholder: t('loc.placeholder'), class: 'grow', disabled: !v.canWrite });
+  const results = h('div', { class: 'loc-results' });
+  const btn = h('button', { class: 'btn small primary', type: 'submit', disabled: !v.canWrite }, `🔎 ${t('loc.search')}`);
+  const pick = (hit) => {
+    results.replaceChildren();
+    return setLocation(v, site, hit);
+  };
+  const run = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    const direct = parseCoords(text) || parseMapsLink(text);
+    if (direct) return pick({ ...direct, label: null });
+    if (isShortMapsLink(text)) {
+      results.replaceChildren(h('p', { class: 'warn-box small' }, t('loc.shortLink')));
+      return;
+    }
+    btn.disabled = true;
+    results.replaceChildren(h('p', { class: 'muted small' }, t('common.loading')));
+    try {
+      const hits = await searchAddress(text, site.location);
+      results.replaceChildren(...(hits.length
+        ? [h('ul', { class: 'plain loc-list' }, hits.map((x) => h('li', null,
+          h('button', { class: 'btn small ghost loc-hit', onclick: () => pick(x) }, `📍 ${x.label}`))))]
+        : [h('p', { class: 'muted small' }, t('loc.none'))]));
+    } catch (e) {
+      results.replaceChildren(h('p', { class: 'error small' }, e.message));
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  return h('div', { class: 'loc-box' },
+    h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); run(); } }, input, btn),
+    h('p', { class: 'muted small' }, t('loc.hint')),
+    results);
+}
+
 function locationMap(v, site) {
   const el = h('div', { class: 'mini-map' });
   whenMounted(el, async () => {
@@ -38,14 +87,7 @@ function locationMap(v, site) {
         Lf.marker([s.lat, s.lng], { icon: emojiIcon(Lf, TRANSIT_TYPES[s.type]?.icon || '•') }).addTo(map)
           .bindTooltip(`${s.name}${s.lines.length ? ` (${s.lines.slice(0, 8).join(', ')})` : ''} · ${s.dist} m`);
       }
-      const place = async (ll) => {
-        if (!v.canWrite) return toast(t('common.readonly'), 'warn');
-        await v.updateSite(site.id, (s) => {
-          s.location = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), approx: false, label: s.location?.label || null };
-        }, `Move pin for ${site.title}`);
-        toast(t('site.pinMoved'), 'ok');
-        v.enrichSite(site.id).catch((e) => toast(e.message, 'error'));
-      };
+      const place = (ll) => setLocation(v, site, { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) });
       const color = safeColor(v.index.interests.find((i) => i.id === site.interests[0])?.color || '#e8590c');
       if (loc) {
         const m = Lf.marker([loc.lat, loc.lng], { draggable: v.canWrite, icon: pinIcon(Lf, color, { size: 24, exact: !loc.approx }), zIndexOffset: 1000 }).addTo(map);
@@ -180,7 +222,9 @@ export default {
           h('section', { class: 'card' }, h('h2', null, t('site.notes')), notes, h('div', { class: 'row end' }, saveNotes)),
           h('section', { class: 'card' },
             h('h2', null, t('site.location')),
+            site.location?.address ? h('p', null, `📍 ${site.location.address}`) : null,
             h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')),
+            addressBox(v, site),
             locationMap(v, site)),
           enricherPanels,
         ),

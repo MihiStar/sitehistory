@@ -27,6 +27,20 @@ console.log('✓ crypto');
 assert.deepEqual(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
 console.log('✓ polyline');
 
+// Typed locations
+const { parseCoords, parseMapsLink, isShortMapsLink } = await import('../app/core/geo.js');
+assert.deepEqual(parseCoords('47.5393, 19.2027'), { lat: 47.5393, lng: 19.2027 });
+assert.deepEqual(parseCoords('47.5393;19.2027'), { lat: 47.5393, lng: 19.2027 });
+assert.equal(parseCoords('Csömör, Petőfi utca 12'), null);
+assert.equal(parseCoords('120, 19'), null);
+assert.deepEqual(parseMapsLink('https://www.google.com/maps/place/Cs%C3%B6m%C3%B6r/@47.55,19.22,15z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d47.5523811!4d19.2258143'), { lat: 47.552381, lng: 19.225814 });
+assert.deepEqual(parseMapsLink('https://www.google.com/maps/@47.5393,19.2027,17z'), { lat: 47.5393, lng: 19.2027 });
+assert.deepEqual(parseMapsLink('https://www.google.com/maps/search/?api=1&query=47.5393,19.2027'), { lat: 47.5393, lng: 19.2027 });
+assert.deepEqual(parseMapsLink('https://maps.google.hu/?q=47.5393,19.2027'), { lat: 47.5393, lng: 19.2027 });
+assert.equal(parseMapsLink('https://example.com/@47.5,19.2'), null);
+assert.ok(isShortMapsLink('https://maps.app.goo.gl/AbCd123'));
+console.log('✓ typed locations');
+
 // i18n: every t('key') used in the app exists in en and hu
 const files = [];
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {

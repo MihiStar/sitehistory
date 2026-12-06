@@ -61,6 +61,8 @@ const app = {
         continue;
       }
       await this.updateSite(id, (s) => {
+        // The pin may have moved while this was running; then these results are outdated.
+        if (result.from && (s.location?.lat !== result.from.lat || s.location?.lng !== result.from.lng)) return;
         const trips = s.addonData[addon.id]?.trips;
         s.addonData[addon.id] = { ...result, trips: trips || result.trips || {} };
       }, `${addon.id}: ${site.title}`);

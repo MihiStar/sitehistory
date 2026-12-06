@@ -88,6 +88,12 @@ const dict = {
     'site.pinExact': 'Exact location',
     'site.pinMoved': 'Location saved – updating routes…',
 
+    'loc.placeholder': 'Address, coordinates or Google Maps link',
+    'loc.search': 'Find',
+    'loc.hint': 'e.g. “Csömör, Petőfi utca 12”, “47.5393, 19.2027” or a full Google Maps link. Pick a match to move the pin – routes update automatically.',
+    'loc.none': 'No match. Try adding the town, or drag the pin instead.',
+    'loc.shortLink': 'Short maps.app.goo.gl links can’t be read. Open the link, then copy the long address from the browser’s address bar and paste that.',
+
     'cmp.title': 'Compare versions',
     'cmp.needTwo': 'Only one version saved so far. Save the page again later – a new version is added only when something changed.',
     'cmp.fields': 'Key data',
@@ -282,6 +288,12 @@ const dict = {
     'site.pinApprox': 'Hozzávetőleges (környék közepe) – húzz el',
     'site.pinExact': 'Pontos hely',
     'site.pinMoved': 'Helyszín mentve – útvonalak frissítése…',
+
+    'loc.placeholder': 'Cím, koordináta vagy Google Térkép link',
+    'loc.search': 'Keresés',
+    'loc.hint': 'pl. „Csömör, Petőfi utca 12”, „47.5393, 19.2027” vagy egy teljes Google Térkép link. Válassz találatot, és a tű odakerül – az útvonalak automatikusan frissülnek.',
+    'loc.none': 'Nincs találat. Írd hozzá a települést, vagy húzd a tűt.',
+    'loc.shortLink': 'A rövid maps.app.goo.gl linkeket nem lehet kiolvasni. Nyisd meg a linket, majd másold ki a hosszú címet a böngésző címsorából, és azt illeszd be.',
 
     'cmp.title': 'Verziók összehasonlítása',
     'cmp.needTwo': 'Eddig csak egy verzió van. Mentsd el később újra az oldalt – új verzió csak változás esetén keletkezik.',

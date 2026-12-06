@@ -2,6 +2,7 @@ import { h, toast, safeColor, slug, uid } from '../core/util.js';
 import { t, L, getLang, setLang } from '../core/i18n.js';
 import { GitHubBackend } from '../core/backends.js';
 import { ADDONS } from '../addons/index.js';
+import { parseCoords, parseMapsLink, searchAddress } from '../core/geo.js';
 import { randomColor } from './components.js';
 
 function guessRepo() {
@@ -79,11 +80,11 @@ function interestsCard(v) {
 }
 
 async function geocode(q) {
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=hu&q=${encodeURIComponent(q)}`);
-  if (!r.ok) throw new Error(`Nominatim HTTP ${r.status}`);
-  const [hit] = await r.json();
+  const direct = parseCoords(q) || parseMapsLink(q);
+  if (direct) return direct;
+  const [hit] = await searchAddress(q, null, 1);
   if (!hit) throw new Error(t('set.notFound', { q }));
-  return { lat: +(+hit.lat).toFixed(6), lng: +(+hit.lon).toFixed(6) };
+  return { lat: hit.lat, lng: hit.lng };
 }
 
 function destinationsCard(v) {
