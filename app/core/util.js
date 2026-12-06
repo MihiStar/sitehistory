@@ -42,6 +42,7 @@ export function fmtValue(v, type) {
     case 'money': return money(v);
     case 'area': return `${(+v).toLocaleString(locale())} m²`;
     case 'number': return (+v).toLocaleString(locale());
+    case 'bool': return v ? (getLang() === 'hu' ? 'igen' : 'yes') : (getLang() === 'hu' ? 'nem' : 'no');
     default: return String(v);
   }
 }

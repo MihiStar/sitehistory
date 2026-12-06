@@ -32,7 +32,7 @@ export default {
     let skipRemoved = prefs.skipRemoved !== false;
     const savePrefs = () => localStorage.setItem(PREFS, JSON.stringify({ interests: [...filter.inc], exclude: [...filter.exc], skipRemoved }));
 
-    const jobs = () => (single ? [single] : idx.sites.filter((s) => matchesFilter(s, filter) && !(skipRemoved && s.status === 'removed')))
+    const jobs = () => (single ? [single] : idx.sites.filter((s) => matchesFilter(s, filter, idx) && !(skipRemoved && s.status === 'removed')))
       .map((s) => ({ siteId: s.id, url: s.url }));
     const ready = () => v.canWrite && bridge.canCheck && !bridge.outdated;
 

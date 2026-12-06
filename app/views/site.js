@@ -4,7 +4,8 @@ import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl, addressText, streetViewPoint } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
-import { chip, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
+import { chip, siteChips, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
+import { allTags, autoTags } from '../core/autotags.js';
 
 export async function openSnapshot(v, site, version) {
   const body = h('div', { class: 'muted' }, t('common.loading'));
@@ -155,7 +156,7 @@ function locationMap(v, site) {
           .bindTooltip(`${s.name}${s.lines.length ? ` (${s.lines.slice(0, 8).join(', ')})` : ''} · ${s.dist} m`);
       }
       const place = (ll) => setLocation(v, site, { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) });
-      const color = safeColor(v.index.interests.find((i) => i.id === site.interests[0])?.color || '#e8590c');
+      const color = safeColor(v.index.interests.find((i) => i.id === allTags(site, v.index)[0])?.color || '#e8590c');
       if (loc) {
         const m = Lf.marker([loc.lat, loc.lng], { draggable: v.canWrite, icon: pinIcon(Lf, color, { size: 24, exact: !loc.approx }), zIndexOffset: 1000 }).addTo(map);
         m.bindTooltip(loc.approx ? (v.updater ? t('site.pinApprox') : t('site.approxViewer')) : t('site.pinExact'));
@@ -214,6 +215,13 @@ export default {
       onCreate: (it) => v.store.update((x) => { x.interests.push(it); }, `New interest ${it.name}`),
       onChange: () => saveInterests().catch((e) => toast(e.message, 'error')),
     });
+
+    // Auto-tags added by rules (Settings → Auto-tags); they can't be toggled here.
+    const autos = [...autoTags(site, idx)].map((id) => idx.interests.find((i) => i.id === id)).filter(Boolean);
+    const autoLine = autos.length
+      ? h('div', { class: 'auto-line' }, h('span', { class: 'muted small' }, `${t('auto.added')}: `), autos.map((i) => chip(i, { auto: true })),
+        h('a', { href: '#/settings', class: 'small' }, t('auto.edit')))
+      : null;
 
     // Notes
     const notes = h('textarea', { rows: 3, placeholder: t('site.notesPlaceholder'), disabled: ro }, site.notes);
@@ -292,9 +300,9 @@ export default {
         ),
         h('div', { class: 'col' },
           v.updater
-            ? h('section', { class: 'card' }, h('h2', null, t('site.interests')), picker)
-            : (site.interests.length ? h('section', { class: 'card' }, h('h2', null, t('site.interests')),
-              h('div', { class: 'chips' }, site.interests.map((id) => idx.interests.find((i) => i.id === id)).filter(Boolean).map((i) => chip(i)))) : null),
+            ? h('section', { class: 'card' }, h('h2', null, t('site.interests')), picker, autoLine)
+            : (allTags(site, idx).length ? h('section', { class: 'card' }, h('h2', null, t('site.interests')),
+              h('div', { class: 'chips' }, siteChips(site, idx))) : null),
           v.updater
             ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), notes, h('div', { class: 'row end' }, saveNotes))
             : (site.notes ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), h('p', { class: 'pre-line' }, site.notes)) : null),

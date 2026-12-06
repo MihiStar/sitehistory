@@ -1,13 +1,15 @@
 import { h, safeColor, money, pct, fmtDate, fmtValue, slug, uid } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
+import { allTags, autoTags } from '../core/autotags.js';
 
-export function chip(interest, { active = true, onclick } = {}) {
+export function chip(interest, { active = true, onclick, auto = false } = {}) {
   return h(onclick ? 'button' : 'span', {
-    class: `chip ${active ? 'on' : ''}`,
+    class: `chip ${active ? 'on' : ''} ${auto ? 'auto' : ''}`,
     style: { '--c': safeColor(interest.color) },
     type: onclick ? 'button' : null,
+    title: auto ? t('auto.chipHint') : null,
     onclick,
-  }, interest.name);
+  }, auto ? `⚡ ${interest.name}` : interest.name);
 }
 
 /** A tag filter: `inc` = must have one of these (empty = any), `exc` = must have none of these. */
@@ -45,9 +47,19 @@ export function filterChips(index, filter, onChange) {
   return wrap;
 }
 
-export const matchesFilter = (site, filter) =>
-  (filter.inc.size === 0 || site.interests.some((id) => filter.inc.has(id)))
-  && !site.interests.some((id) => filter.exc.has(id));
+/** Filters on manual AND auto-tags (pass the index so auto-tag rules can be applied). */
+export function matchesFilter(site, filter, index) {
+  const tags = index ? allTags(site, index) : site.interests;
+  return (filter.inc.size === 0 || tags.some((id) => filter.inc.has(id))) && !tags.some((id) => filter.exc.has(id));
+}
+
+/** Tag chips for a site: manual ones, then auto-tags marked ⚡. */
+export function siteChips(site, index) {
+  const auto = autoTags(site, index);
+  return [...site.interests, ...auto]
+    .map((id) => index.interests.find((i) => i.id === id)).filter(Boolean)
+    .map((i) => (auto.has(i.id) ? chip(i, { auto: true }) : chip(i)));
+}
 
 const PALETTE = ['#e8590c', '#1971c2', '#2f9e44', '#9c36b5', '#c2255c', '#0c8599', '#f08c00', '#5c940d'];
 export const randomColor = () => PALETTE[Math.floor(Math.random() * PALETTE.length)];

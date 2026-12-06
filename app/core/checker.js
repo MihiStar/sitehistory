@@ -34,7 +34,7 @@ export async function processResults(v, items, { full = false } = {}) {
       applied.push({ siteId: site.id, checkedAt: item.checkedAt, removed: true });
     } else if (a.unchanged) {
       outcomes.push({ ...base, kind: 'same' });
-      applied.push({ siteId: site.id, checkedAt: item.checkedAt });
+      applied.push({ siteId: site.id, checkedAt: item.checkedAt, fields: a.ex.fields });
     } else {
       const vid = versionId(item.checkedAt);
       const file = `data/snapshots/${site.id}/${vid}.enc`;
@@ -64,6 +64,8 @@ export async function processResults(v, items, { full = false } = {}) {
         }
         s.status = null;
         s.removedAt = null;
+        // Unchanged page: refresh fields that don't count as a change (e.g. loan flags) in place.
+        if (ap.fields && latest(s)) latest(s).fields = { ...latest(s).fields, ...ap.fields };
         if (ap.version && latest(s)?.hash !== ap.version.hash) {
           s.versions.push(ap.version);
           if (ap.ex.extra?.photos?.[0]) s.thumb = ap.ex.extra.photos[0];

@@ -3,6 +3,7 @@ import { t, L, getLang, setLang } from '../core/i18n.js';
 import { GitHubBackend } from '../core/backends.js';
 import { ADDONS } from '../addons/index.js';
 import { parseCoords, parseMapsLink, searchAddress } from '../core/geo.js';
+import { AUTO_FIELDS, OPS, testCond } from '../core/autotags.js';
 import { randomColor } from './components.js';
 
 function guessRepo() {
@@ -77,6 +78,66 @@ function interestsCard(v) {
     h('div', { class: 'row end' },
       h('button', { class: 'btn ghost', onclick: () => { rows.push({ id: `${slug('new')}-${uid()}`, name: '', color: randomColor() }); draw(); } }, `＋ ${t('interest.add')}`),
       h('button', { class: 'btn primary', disabled: !v.canWrite, onclick: save }, t('common.save'))));
+}
+
+/** Auto-tags: "if ALL these conditions match → add this tag". Changes take effect after Save. */
+function autoTagsCard(v) {
+  const idx = v.index;
+  const rules = structuredClone(idx.settings.autoTags || []);
+  const box = h('div');
+  const interestOptions = (selectedId) => idx.interests.map((i) => h('option', { value: i.id, selected: i.id === selectedId }, i.name));
+  const defaultValue = (kind) => (kind === 'num' ? 0 : kind === 'tag' ? idx.interests[0]?.id || '' : kind === 'text' ? '' : null);
+
+  const condEl = (c, r) => {
+    const f = AUTO_FIELDS[c.field] || AUTO_FIELDS.price;
+    const field = h('select', { onchange: (e) => {
+      c.field = e.target.value;
+      const k = AUTO_FIELDS[c.field].kind;
+      c.op = OPS[k][0];
+      c.value = defaultValue(k);
+      draw();
+    } }, Object.entries(AUTO_FIELDS).map(([key, d]) => h('option', { value: key, selected: key === c.field }, L(d.label))));
+    const op = h('select', { onchange: (e) => { c.op = e.target.value; draw(); } },
+      OPS[f.kind].map((o) => h('option', { value: o, selected: o === c.op }, t(`auto.op.${o}`))));
+    let value = null;
+    if (f.kind === 'num') value = [h('input', { type: 'number', step: 'any', value: c.value ?? 0, onchange: (e) => { c.value = +e.target.value; draw(); } }), h('span', { class: 'muted small' }, f.unit)];
+    if (f.kind === 'text') value = h('input', { type: 'text', value: c.value ?? '', placeholder: t('auto.textHint'), onchange: (e) => { c.value = e.target.value; draw(); } });
+    if (f.kind === 'tag') value = h('select', { onchange: (e) => { c.value = e.target.value; draw(); } }, interestOptions(c.value));
+    return h('div', { class: 'cond' },
+      h('span', { class: 'muted small' }, r.conds.indexOf(c) === 0 ? t('auto.if') : t('auto.and')),
+      field, op, value,
+      h('button', { class: 'btn tiny ghost', title: t('common.delete'), onclick: () => { r.conds.splice(r.conds.indexOf(c), 1); draw(); } }, '✕'));
+  };
+
+  const ruleEl = (r) => {
+    const n = r.conds.length ? idx.sites.filter((s) => r.conds.every((c) => testCond(c, s))).length : 0;
+    return h('div', { class: `rule ${r.enabled === false ? 'off' : ''}` },
+      h('div', { class: 'row' },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.enabled !== false, onchange: (e) => { r.enabled = e.target.checked; draw(); } }), ' ⚡'),
+        h('span', null, t('auto.addTag')),
+        h('select', { onchange: (e) => { r.tag = e.target.value; } }, interestOptions(r.tag)),
+        h('span', { class: 'muted small' }, t('auto.matches', { n })),
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'btn tiny ghost', title: t('common.delete'), onclick: () => { rules.splice(rules.indexOf(r), 1); draw(); } }, '✕')),
+      r.conds.map((c) => condEl(c, r)),
+      h('button', { class: 'btn tiny', onclick: () => { r.conds.push({ field: 'price', op: 'le', value: 150 }); draw(); } }, `＋ ${t('auto.addCond')}`));
+  };
+
+  const draw = () => box.replaceChildren(...(rules.length ? rules.map(ruleEl) : [h('p', { class: 'muted small' }, t('auto.none'))]));
+  draw();
+  return h('section', { class: 'card' },
+    h('h2', null, `⚡ ${t('auto.title')}`),
+    h('p', { class: 'muted small' }, t('auto.hint')),
+    box,
+    h('div', { class: 'row end' },
+      h('button', { class: 'btn ghost', disabled: !idx.interests.length, onclick: () => {
+        rules.push({ id: `rule-${uid()}`, tag: idx.interests[0]?.id, enabled: true, conds: [{ field: 'price', op: 'le', value: 150 }] });
+        draw();
+      } }, `＋ ${t('auto.addRule')}`),
+      h('button', { class: 'btn primary', disabled: !v.canWrite, onclick: async () => {
+        await v.store.update((x) => { x.settings.autoTags = rules.filter((r) => r.tag && r.conds.length); }, 'Update auto-tags');
+        toast(t('common.saved'), 'ok');
+      } }, t('common.save'))));
 }
 
 async function geocode(q) {
@@ -212,6 +273,7 @@ export default {
       updaterCard(v),
       connectionCard(v),
       interestsCard(v),
+      autoTagsCard(v),
       destinationsCard(v),
       addonsCard(v),
       security,

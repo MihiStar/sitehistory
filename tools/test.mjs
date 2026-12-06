@@ -63,6 +63,27 @@ assert.equal(bearing(st, house), 0);
 assert.equal(bearing({ lat: 47.5, lng: 19.2 }, { lat: 47.5, lng: 19.201 }), 90);
 console.log('✓ typed locations');
 
+// Auto-tags
+const { autoTags, allTags, testCond } = await import('../app/core/autotags.js');
+const site = (o = {}) => ({ url: 'https://ingatlan.com/x/123456', title: 'Csömör ház', interests: [], status: null,
+  versions: [{ fields: { price: 149.9e6, area: 120, condition: 'Újépítésű', wekerlePlus: true, fixLoan3: false } }], ...o });
+assert.ok(testCond({ field: 'price', op: 'le', value: 150 }, site()));
+assert.ok(!testCond({ field: 'price', op: 'le', value: 150 }, site({ versions: [{ fields: { price: 150.1e6 } }] })));
+assert.ok(testCond({ field: 'condition', op: 'contains', value: 'felújított, ujepitesu' }, site()), 'accents ignored, any of list');
+assert.ok(testCond({ field: 'website', op: 'contains', value: 'ingatlan.com, realestatehungary.hu' }, site()));
+assert.ok(testCond({ field: 'wekerlePlus', op: 'isTrue' }, site()) && testCond({ field: 'fixLoan3', op: 'isFalse' }, site()));
+assert.ok(!testCond({ field: 'wekerlePlus', op: 'isFalse' }, site({ versions: [{ fields: {} }] })), 'unknown flag matches neither');
+const index = { interests: [{ id: 'seen' }, { id: 'notseen' }, { id: 'cheap' }],
+  settings: { autoTags: [
+    { tag: 'notseen', conds: [{ field: 'tag', op: 'notHas', value: 'seen' }] },
+    { tag: 'cheap', conds: [{ field: 'price', op: 'le', value: 150 }, { field: 'status', op: 'isAvailable' }] },
+    { tag: 'cheap', enabled: false, conds: [{ field: 'price', op: 'ge', value: 0 }] },
+  ] } };
+assert.deepEqual([...autoTags(site(), index)].sort(), ['cheap', 'notseen']);
+assert.deepEqual(allTags(site({ interests: ['seen'] }), index), ['seen', 'cheap'], '"not seen" disappears once tagged seen');
+assert.deepEqual([...autoTags(site({ status: 'removed' }), index)], ['notseen']);
+console.log('✓ auto-tags');
+
 // i18n: every t('key') used in the app exists in en and hu
 const files = [];
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
@@ -80,6 +101,8 @@ for (const f of files) {
 const dyn = ['mode.dev', 'mode.github', 'mode.static', 'mode.dev.hint', 'mode.github.hint', 'mode.static.hint',
   'sort.recent', 'sort.priceAsc', 'sort.priceDesc', 'sort.name', 'source.extension', 'source.paste', 'source.upload',
   'set.kind.extractor', 'set.kind.enricher', 'source.check',
+  ...['le', 'ge', 'eq', 'contains', 'notContains', 'has', 'notHas', 'isTrue', 'isFalse', 'isAvailable', 'isRemoved'].map((o) => `auto.op.${o}`),
+  'filter.off', 'filter.inc', 'filter.exc',
   'chk.k.changed', 'chk.k.same', 'chk.k.removed', 'chk.k.challenge', 'chk.k.error', 'chk.k.skipped'];
 for (const k of dyn) for (const lang of ['en', 'hu']) if (!(k in DICT[lang])) missing.push(`${lang}:${k}`);
 assert.deepEqual(missing, [], `missing translations:\n${missing.join('\n')}`);

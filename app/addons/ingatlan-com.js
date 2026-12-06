@@ -16,6 +16,8 @@ const FIELD_DEFS = [
   { key: 'parking', label: { en: 'Parking', hu: 'Parkolás' }, type: 'text' },
   { key: 'location', label: { en: 'Location', hu: 'Hely' }, type: 'text' },
   { key: 'propertyType', label: { en: 'Type', hu: 'Típus' }, type: 'text' },
+  { key: 'wekerlePlus', label: { en: 'Wekerle+ eligible (ingatlan.com)', hu: 'Wekerle+ jogosult (ingatlan.com)' }, type: 'bool' },
+  { key: 'fixLoan3', label: { en: '3% fixed loan eligible (ingatlan.com)', hu: '3%-os fix hitel (ingatlan.com)' }, type: 'bool' },
   { key: 'agent', label: { en: 'Advertiser', hu: 'Hirdető' }, type: 'text', table: false },
   { key: 'listingId', label: { en: 'Listing ID', hu: 'Azonosító' }, type: 'text', table: false },
 ];
@@ -40,6 +42,8 @@ export default {
     hu: 'Kiolvassa az árat, m²-árat, környékbeli átlagot, méretet, telket, szobákat, állapotot, fűtést, parkolást, hirdetőt, fotókat és a környék helyét az ingatlan.com hirdetésekből.',
   },
   fieldDefs: FIELD_DEFS,
+  /** Fields that don't count as a change of the page (they are updated in place on the latest version). */
+  hashIgnore: ['wekerlePlus', 'fixLoan3'],
 
   matches: (url) => /^https?:\/\/(www\.)?(ingatlan\.com|realestatehungary\.hu|immobilienungarn\.net)\//i.test(url),
 
@@ -83,6 +87,18 @@ export default {
     const gallery = attrJSON(doc, 'data-details-page--gallery-elements-value');
     const photos = Array.isArray(gallery) ? gallery.filter((g) => g.type === 'image').map((g) => g.url) : [];
 
+    // ingatlan.com's own loan eligibility flags: the loan widget's listing data, and the ad
+    // targeting parameters (base64 "key=value&…", e.g. ad_fix_three_percent_loan_compatible=N).
+    const loanData = attrJSON(doc, 'data-details-page--moneycheck-listing-data-value');
+    let adParams = null;
+    try {
+      const raw = doc.querySelector('[data-adverticum-banner-zone-custom-target-value]')?.getAttribute('data-adverticum-banner-zone-custom-target-value');
+      if (raw) adParams = new URLSearchParams(atob(raw));
+    } catch { /* not base64 */ }
+    const yn = (v) => (v === 'Y' ? true : v === 'N' ? false : null);
+    const wekerlePlus = typeof loanData?.isWekerlePlusLoanCompatible === 'boolean' ? loanData.isWekerlePlusLoanCompatible : null;
+    const fixLoan3 = yn(adParams?.get('ad_fix_three_percent_loan_compatible'));
+
     const location = loc?.root?.displayName ?? main.address?.streetAddress ?? null;
     const propertyType = doc.querySelector('h1 .lh-lg')?.textContent.trim() || null;
     const title = [location, propertyType].filter(Boolean).join(' – ') || doc.title;
@@ -101,6 +117,8 @@ export default {
       parking: details['Parkolás'] ?? null,
       location,
       propertyType,
+      wekerlePlus,
+      fixLoan3,
       agent: [seller.name, seller.office?.name].filter(Boolean).join(' – ') || null,
       listingId: String(listing.id || listingIdFrom(url) || '') || null,
     };

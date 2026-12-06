@@ -93,6 +93,12 @@ details.help summary { cursor: pointer; color: var(--accent); }
 button.chip { cursor: pointer; }
 .chip.on { background: var(--c); color: #fff; }
 .chip.all { --c: var(--muted); }
+.chip.auto { border-style: dashed; }
+.auto-line { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .5rem; }
+.rule { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .7rem; margin: .5rem 0; }
+.rule.off { opacity: .6; }
+.rule .cond { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .3rem 0 .3rem 1.2rem; }
+.rule .cond input:not([type=checkbox]) { width: 9rem; }
 .chip.exc { border-style: dashed; text-decoration: line-through; opacity: .85; }
 .filter-hint { align-self: center; margin-left: .3rem; }
 

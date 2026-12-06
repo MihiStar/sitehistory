@@ -1,12 +1,12 @@
 import { h, money, fmtDate, latest, priceSeries, hostOf } from '../core/util.js';
 import { t } from '../core/i18n.js';
-import { makeFilter, filterChips, matchesFilter, changeBadge, chip } from './components.js';
+import { makeFilter, filterChips, matchesFilter, changeBadge, siteChips } from './components.js';
 
 const state = { filter: makeFilter(), q: '', sort: 'recent' };
 
 function card(s, idx) {
   const lv = latest(s);
-  const interests = s.interests.map((id) => idx.interests.find((i) => i.id === id)).filter(Boolean);
+  const chips = siteChips(s, idx);
   return h('a', { class: 'card site-card', href: `#/site/${s.id}` },
     s.thumb ? h('img', { class: 'thumb', src: s.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'thumb empty' }, '🏠'),
     h('div', { class: 'site-card-body' },
@@ -17,7 +17,7 @@ function card(s, idx) {
       h('div', { class: 'muted small' }, t('sites.versions', { n: s.versions.length }),
         ' · ', `🔄 ${fmtDate(s.lastCheckedAt || lv?.capturedAt, false)}`,
         ' · ', `★ ${fmtDate(lv?.capturedAt || s.createdAt, false)}`),
-      interests.length ? h('div', { class: 'chips' }, interests.map((i) => chip(i))) : null,
+      chips.length ? h('div', { class: 'chips' }, chips) : null,
     ),
   );
 }
@@ -50,7 +50,7 @@ export default {
     const draw = () => {
       const q = state.q.toLowerCase();
       const list = idx.sites
-        .filter((s) => matchesFilter(s, state.filter))
+        .filter((s) => matchesFilter(s, state.filter, idx))
         .filter((s) => !q || `${s.title} ${s.url} ${latest(s)?.fields?.location || ''} ${s.notes}`.toLowerCase().includes(q))
         .sort(sorters[state.sort]);
       grid.replaceChildren(...(list.length ? list.map((s) => card(s, idx)) : [h('p', { class: 'muted' }, t('sites.noMatch'))]));

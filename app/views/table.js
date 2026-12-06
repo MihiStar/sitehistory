@@ -43,7 +43,7 @@ export default {
     const wrap = h('div', { class: 'table-wrap' });
     const rowsFor = () => {
       const col = cols.find((c) => c.key === state.sortKey) || cols[1];
-      return idx.sites.filter((s) => matchesFilter(s, state.filter))
+      return idx.sites.filter((s) => matchesFilter(s, state.filter, idx))
         .sort((a, b) => {
           const va = col.value(a), vb = col.value(b);
           if (va == null || vb == null) return compareValues(va, vb); // empty values always last

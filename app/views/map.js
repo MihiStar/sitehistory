@@ -5,6 +5,7 @@ import { t } from '../core/i18n.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { makeFilter, filterChips, matchesFilter } from './components.js';
+import { allTags } from '../core/autotags.js';
 
 const state = { filter: makeFilter(), focus: null, editPins: false, view: null };
 
@@ -24,9 +25,9 @@ export default {
         if (d.lat == null) return;
         Lf.marker([d.lat, d.lng], { icon: destIcon(Lf, i), zIndexOffset: 500 }).addTo(layers).bindTooltip(`${i + 1}. ${d.label}`);
       });
-      const visible = idx.sites.filter((s) => s.location && matchesFilter(s, state.filter));
+      const visible = idx.sites.filter((s) => s.location && matchesFilter(s, state.filter, idx));
       for (const s of visible) {
-        const color = safeColor(idx.interests.find((i) => i.id === s.interests[0])?.color || '#e8590c');
+        const color = safeColor(idx.interests.find((i) => i.id === allTags(s, idx)[0])?.color || '#e8590c');
         const focused = state.focus === s.id;
         const m = Lf.marker([s.location.lat, s.location.lng], {
           icon: pinIcon(Lf, color, { size: focused ? 26 : 18, exact: !s.location.approx }),

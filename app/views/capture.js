@@ -17,7 +17,10 @@ export async function analyse(idx, cap) {
   const ex = addon.extract({ html: cap.html, url });
   const key = addon.siteKey?.(url, ex) || generic.siteKey(url);
   const siteId = (await sha256Hex(key)).slice(0, 12);
-  const hash = await sha256Hex(JSON.stringify({ f: ex.fields, d: ex.details, t: ex.text }));
+  // Some fields (e.g. loan flags) don't count as a change of the page.
+  const hashed = { ...ex.fields };
+  for (const k of addon.hashIgnore || []) delete hashed[k];
+  const hash = await sha256Hex(JSON.stringify({ f: hashed, d: ex.details, t: ex.text }));
   const existing = idx.sites.find((s) => s.id === siteId) || null;
   return { url, addon, ex, key, siteId, hash, existing, unchanged: !!existing && latest(existing)?.hash === hash };
 }
@@ -51,6 +54,8 @@ async function save(v, cap, a, { selected, newInterests, notes }) {
     const last = latest(s);
     if (!a.unchanged && last?.hash !== a.hash) {
       s.versions.push({ id: vid, capturedAt: now, hash: a.hash, file, fields: a.ex.fields, details: a.ex.details, source, size: cap.html.length });
+    } else if (last) {
+      last.fields = { ...last.fields, ...a.ex.fields }; // same page: refresh fields like loan flags in place
     }
   }, a.unchanged ? `Checked: ${a.ex.title}` : `${a.existing ? 'New version' : 'New site'}: ${a.ex.title}`);
   return a.siteId;
