@@ -2,7 +2,7 @@ import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, saf
 import { t, L } from '../core/i18n.js';
 import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
-import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl, addressText } from '../core/geo.js';
+import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl, addressText, streetViewPoint } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { chip, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 
@@ -28,8 +28,10 @@ async function setLocation(v, site, { lat, lng, label = null, address = null }) 
   if (!v.canWrite) return toast(t('common.readonly'), 'warn');
   // Name the spot in words (nearest address in the map data) so it can be shown as text.
   if (!label) label = await reverseGeocode(lat, lng).catch(() => null);
+  // Street View point: on the street in front of the house, facing it.
+  const street = await streetViewPoint({ lat, lng }, address || addressText(site.address)).catch(() => null);
   await v.updateSite(site.id, (s) => {
-    s.location = { lat, lng, approx: false, label: label || null };
+    s.location = { lat, lng, approx: false, label: label || null, ...(street ? { street } : {}) };
     if (address) s.address = address;
   }, `Set location for ${site.title}`);
   toast(t('site.pinMoved'), 'ok');
@@ -89,6 +91,11 @@ function locationSummary(v, site) {
     // Older pins have no name yet: look it up for display (not saved, so viewing never writes).
     reverseGeocode(loc.lat, loc.lng).then((l) => { pinText.textContent = l || t('addr.unknown'); }).catch(() => { pinText.textContent = t('addr.unknown'); });
   }
+  const streetLink = loc ? h('a', { class: 'btn tiny', href: streetViewUrl(loc, loc.street), target: '_blank', rel: 'noopener noreferrer', title: t('addr.streetViewHint') }, `👁 ${t('addr.streetView')}`) : null;
+  if (loc && !loc.street && !loc.approx) {
+    // Older pins: work out the street point now (display only, never written while just viewing).
+    streetViewPoint(loc, address).then((st) => { if (st) streetLink.href = streetViewUrl(loc, st); }).catch(() => {});
+  }
   return h('div', { class: 'loc-summary' },
     address ? h('div', { class: 'loc-line big' }, '📍 ', h('strong', null, `${t('addr.title')}: `), address) : null,
     loc ? h('div', { class: 'loc-line' },
@@ -96,7 +103,7 @@ function locationSummary(v, site) {
       h('span', { class: 'muted small' }, ` (${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)})`)) : null,
     loc ? h('div', { class: 'row' },
       h('a', { class: 'btn small', href: googleMapsUrl(loc, address), target: '_blank', rel: 'noopener noreferrer', title: address ? t('addr.mapsByAddress') : t('addr.mapsByPin') }, `🗺️ ${t('addr.openMaps')}`),
-      h('a', { class: 'btn tiny', href: streetViewUrl(loc), target: '_blank', rel: 'noopener noreferrer', title: t('addr.streetViewHint') }, `👁 ${t('addr.streetView')}`)) : null);
+      streetLink) : null);
 }
 
 /** "Pontos cím" editor (updaters). Trip links use it as the starting point. */
@@ -118,7 +125,12 @@ function exactAddressEditor(v, site) {
             return;
           }
           if (isShortMapsLink(raw)) return toast(t('loc.shortLink'), 'warn', 8000);
-          await v.updateSite(site.id, (s) => { s.address = raw; }, `Exact address for ${site.title}`);
+          // The street name may have changed: work out the Street View point again.
+          const street = site.location ? await streetViewPoint(site.location, raw).catch(() => null) : null;
+          await v.updateSite(site.id, (s) => {
+            s.address = raw;
+            if (street && s.location) s.location.street = street;
+          }, `Exact address for ${site.title}`);
           toast(t('common.saved'), 'ok');
         },
       }, input, h('button', { class: 'btn small', type: 'submit', disabled: !v.canWrite }, t('common.save')))),

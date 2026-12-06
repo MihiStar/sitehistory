@@ -61,7 +61,75 @@ export function addressText(address) {
 /** Google Maps at the exact address when there is one (Google knows house numbers), else at the pin. */
 export const googleMapsUrl = (loc, address = null) => `https://www.google.com/maps/search/?api=1&query=${
   addressText(address) ? encodeURIComponent(addressText(address)) : `${loc.lat},${loc.lng}`}`;
-export const streetViewUrl = ({ lat, lng }) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+/**
+ * Street View. `street` (from streetViewPoint) puts the camera on the street in front of the
+ * house, facing it; without it Google may pick a photo taken inside the building.
+ */
+export function streetViewUrl(loc, street = null) {
+  const p = street || loc;
+  const extra = street?.heading != null ? `&heading=${street.heading}&pitch=5&fov=80` : '';
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}${extra}`;
+}
+
+/** The street's name word from an address: "Csömör, Ibolya u. 7, 2141" → "ibolya". */
+export function streetKey(address) {
+  const m = /([A-Za-zÀ-ž][A-Za-zÀ-ž.\- ]*?)\s+(u\.|utca|út|útja|krt\.?|körút|tér|köz|sor|sétány|dűlő|lakónegyed|ltp\.?|lakótelep|fasor|park)(?=[\s,.\d]|$)/i
+    .exec(address || '');
+  return m ? m[1].trim().split(/\s+/).pop().toLowerCase() : null;
+}
+
+/** Closest point to `p` on a polyline (lat/lng points), using a local flat projection (fine at street scale). */
+export function closestOnLine(p, line) {
+  const kx = Math.cos((p.lat * Math.PI) / 180) * 111320, ky = 110540;
+  let best = null;
+  for (let i = 0; i < line.length - 1; i++) {
+    const ax = (line[i].lng - p.lng) * kx, ay = (line[i].lat - p.lat) * ky;
+    const bx = (line[i + 1].lng - p.lng) * kx, by = (line[i + 1].lat - p.lat) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const tt = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    const x = ax + tt * dx, y = ay + tt * dy;
+    const d = Math.hypot(x, y);
+    if (!best || d < best.dist) best = { lat: p.lat + y / ky, lng: p.lng + x / kx, dist: d };
+  }
+  return best;
+}
+
+/** Compass bearing (0 = north) from a to b, in whole degrees. */
+export function bearing(a, b) {
+  const r = Math.PI / 180;
+  const y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+  return Math.round(((Math.atan2(y, x) / r) + 360) % 360);
+}
+
+/**
+ * Where to stand for Street View: the closest point on the house's street (matched by name from the
+ * address, otherwise the nearest drivable street), facing the house. Uses OpenStreetMap streets.
+ */
+export async function streetViewPoint(loc, address = null) {
+  const q = `[out:json][timeout:15];way(around:120,${loc.lat},${loc.lng})[highway~"^(residential|living_street|unclassified|tertiary|secondary|primary|service|pedestrian|road)$"];out tags geom;`;
+  let json = null;
+  let lastErr = null;
+  for (const server of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+    try {
+      const r = await fetch(server, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(15000) });
+      if (r.ok) { json = await r.json(); break; }
+      lastErr = new Error(`Street lookup failed (HTTP ${r.status})`);
+    } catch (e) { lastErr = e; }
+  }
+  if (!json) throw lastErr;
+  const ways = json.elements.filter((w) => w.geometry?.length > 1);
+  const key = streetKey(address);
+  const candidates = (key && ways.filter((w) => (w.tags?.name || '').toLowerCase().includes(key))) || [];
+  let best = null;
+  for (const w of candidates.length ? candidates : ways.filter((x) => x.tags?.highway !== 'service' || !ways.some((y) => y.tags?.highway !== 'service'))) {
+    const c = closestOnLine(loc, w.geometry.map((g) => ({ lat: g.lat, lng: g.lon })));
+    if (c && (!best || c.dist < best.dist)) best = { ...c, street: w.tags?.name || null };
+  }
+  if (!best || best.dist > 120) return null;
+  return { lat: +best.lat.toFixed(6), lng: +best.lng.toFixed(6), heading: bearing(best, loc), street: best.street };
+}
 
 /** Nearest address in the map data for a point, e.g. "Ibolya utca 13-19, Csömör". */
 export async function reverseGeocode(lat, lng) {

@@ -49,6 +49,18 @@ assert.equal(addressText(' Csömör, Ibolya utca 7 '), 'Csömör, Ibolya utca 7'
 assert.equal(googleMapsUrl({ lat: 1, lng: 2 }, userLink), 'https://www.google.com/maps/search/?api=1&query=Cs%C3%B6m%C3%B6r%2C%20Ibolya%20u.%207%2C%202141');
 assert.equal(googleMapsUrl({ lat: 1, lng: 2 }, null), 'https://www.google.com/maps/search/?api=1&query=1,2');
 assert.equal(streetViewUrl({ lat: 47.53819, lng: 19.203421 }), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.53819,19.203421');
+const { streetKey, closestOnLine, bearing } = await import('../app/core/geo.js');
+assert.equal(streetKey('Csömör, Ibolya u. 7, 2141'), 'ibolya');
+assert.equal(streetKey('Budapest, Krisztina körút 55'), 'krisztina');
+assert.equal(streetKey('Széchényi utca 59, Csömör'), 'széchényi');
+assert.equal(streetKey('Petőfi Sándor utca 12'), 'sándor');
+assert.equal(streetKey('Csömör'), null);
+// House 20 m north of an east–west street: stand on the street below it, look north.
+const house = { lat: 47.5002, lng: 19.2 };
+const st = closestOnLine(house, [{ lat: 47.5, lng: 19.199 }, { lat: 47.5, lng: 19.201 }]);
+assert.ok(Math.abs(st.lat - 47.5) < 1e-9 && Math.abs(st.lng - 19.2) < 1e-6 && Math.abs(st.dist - 22.1) < 0.5);
+assert.equal(bearing(st, house), 0);
+assert.equal(bearing({ lat: 47.5, lng: 19.2 }, { lat: 47.5, lng: 19.201 }), 90);
 console.log('✓ typed locations');
 
 // i18n: every t('key') used in the app exists in en and hu
