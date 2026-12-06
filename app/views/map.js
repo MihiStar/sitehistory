@@ -86,7 +86,7 @@ export default {
 
     const noLoc = idx.sites.filter((s) => !s.location).length;
     return h('div', { class: 'map-page' },
-      h('div', { class: 'toolbar' }, h('h1', null, t('map.title')), h('span', { class: 'spacer' }), editToggle),
+      h('div', { class: 'toolbar' }, h('h1', null, t('map.title')), h('span', { class: 'spacer' }), v.updater ? editToggle : null),
       filterChips(idx, state.selected, draw),
       el,
       h('div', { class: 'legend small muted' },

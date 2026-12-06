@@ -4,7 +4,7 @@ import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
-import { interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
+import { chip, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 
 export async function openSnapshot(v, site, version) {
   const body = h('div', { class: 'muted' }, t('common.loading'));
@@ -24,6 +24,7 @@ export async function openSnapshot(v, site, version) {
 
 /** Saves an exact location for the site and recalculates routes and transit. */
 async function setLocation(v, site, { lat, lng, label = null }) {
+  if (!v.updater) return;
   if (!v.canWrite) return toast(t('common.readonly'), 'warn');
   await v.updateSite(site.id, (s) => {
     s.location = { lat, lng, approx: false, label: label || s.location?.label || null, address: label || null };
@@ -91,7 +92,7 @@ function locationMap(v, site) {
       const color = safeColor(v.index.interests.find((i) => i.id === site.interests[0])?.color || '#e8590c');
       if (loc) {
         const m = Lf.marker([loc.lat, loc.lng], { draggable: v.canWrite, icon: pinIcon(Lf, color, { size: 24, exact: !loc.approx }), zIndexOffset: 1000 }).addTo(map);
-        m.bindTooltip(loc.approx ? t('site.pinApprox') : t('site.pinExact'));
+        m.bindTooltip(loc.approx ? (v.updater ? t('site.pinApprox') : t('site.approxViewer')) : t('site.pinExact'));
         m.on('dragend', () => place(m.getLatLng()));
       } else {
         map.on('click', (e) => place(e.latlng));
@@ -193,7 +194,7 @@ export default {
           h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗')),
         h('div', { class: 'actions' },
           site.versions.length > 1 ? h('a', { class: 'btn', href: `#/compare/${site.id}` }, `⇄ ${t('site.compare')}`) : null,
-          h('button', { class: 'btn danger', disabled: ro, onclick: del }, t('common.delete')))),
+          v.updater ? h('button', { class: 'btn danger', disabled: ro, onclick: del }, t('common.delete')) : null)),
 
       h('div', { class: 'cols' },
         h('div', { class: 'col' },
@@ -205,7 +206,7 @@ export default {
           h('section', { class: 'card' },
             h('h2', null, t('site.priceHistory')),
             priceChart(pts),
-            pts.length < 2 ? h('p', { class: 'muted small' }, t('site.priceHistoryHint')) : null,
+            pts.length < 2 && v.updater ? h('p', { class: 'muted small' }, t('site.priceHistoryHint')) : null,
             site.manualPrices.length ? h('ul', { class: 'plain small' }, site.manualPrices.map((m, i) => h('li', null,
               `${fmtDate(m.date, false)}: ${money(m.price)}${m.note ? ` – ${m.note}` : ''} `,
               ro ? null : h('button', { class: 'btn tiny ghost', title: t('common.delete'), onclick: () => v.updateSite(site.id, (s) => { s.manualPrices.splice(i, 1); }, 'Remove known price') }, '✕')))) : null,
@@ -218,14 +219,20 @@ export default {
             site.lastCheckedAt ? h('p', { class: 'muted small' }, t('site.lastChecked', { date: fmtDate(site.lastCheckedAt), n: site.checks || 1 })) : null),
         ),
         h('div', { class: 'col' },
-          h('section', { class: 'card' }, h('h2', null, t('site.interests')), picker),
-          h('section', { class: 'card' }, h('h2', null, t('site.notes')), notes, h('div', { class: 'row end' }, saveNotes)),
+          v.updater
+            ? h('section', { class: 'card' }, h('h2', null, t('site.interests')), picker)
+            : (site.interests.length ? h('section', { class: 'card' }, h('h2', null, t('site.interests')),
+              h('div', { class: 'chips' }, site.interests.map((id) => idx.interests.find((i) => i.id === id)).filter(Boolean).map((i) => chip(i)))) : null),
+          v.updater
+            ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), notes, h('div', { class: 'row end' }, saveNotes))
+            : (site.notes ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), h('p', { class: 'pre-line' }, site.notes)) : null),
           h('section', { class: 'card' },
             h('h2', null, t('site.location')),
             site.location?.address ? h('p', null, `📍 ${site.location.address}`) : null,
-            h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')),
-            addressBox(v, site),
-            locationMap(v, site)),
+            v.updater
+              ? [h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')), addressBox(v, site)]
+              : (site.location?.approx ? h('p', { class: 'muted small' }, t('site.approxViewer')) : null),
+            site.location || v.updater ? locationMap(v, site) : h('p', { class: 'muted' }, t('site.noLocationViewer'))),
           enricherPanels,
         ),
       ),

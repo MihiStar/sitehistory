@@ -2,7 +2,7 @@ import { t, getLang, setLang } from './core/i18n.js';
 import { h, toast } from './core/util.js';
 import { StaticBackend, DevBackend, GitHubBackend } from './core/backends.js';
 import { Store, META_PATH } from './core/store.js';
-import { unlock, checkKey } from './core/crypto.js';
+import { unlock, checkKey, sha256Hex, randomB64 } from './core/crypto.js';
 import { rememberKey, recallKey, forgetKey, loadConnection, saveConnection } from './core/keystore.js';
 import { initBridge } from './core/bridge.js';
 import { enrichers } from './addons/index.js';
@@ -34,7 +34,38 @@ const app = {
 
   async lock() {
     await forgetKey(this.meta.kdf.salt);
+    localStorage.removeItem(this.updaterKey());
     location.reload();
+  },
+
+  // Viewer / updater. The updater code only decides what is shown; saving still needs a GitHub
+  // token. The code is stored as a salted hash inside the encrypted index.
+  updaterKey() {
+    return `sh.updater.${this.meta.kdf.salt}`;
+  },
+  get updater() {
+    const cfg = this.store?.index?.settings?.updater;
+    return !cfg || localStorage.getItem(this.updaterKey()) === cfg.hash;
+  },
+  async enterUpdater(code) {
+    const cfg = this.store.index.settings.updater;
+    if (!cfg) return true;
+    const hash = await sha256Hex(`${cfg.salt}:${code}`);
+    if (hash !== cfg.hash) return false;
+    localStorage.setItem(this.updaterKey(), hash);
+    render();
+    return true;
+  },
+  leaveUpdater() {
+    localStorage.removeItem(this.updaterKey());
+    location.hash = '#/';
+    render();
+  },
+  async setUpdaterCode(code) {
+    const salt = randomB64(16);
+    const hash = await sha256Hex(`${salt}:${code}`);
+    localStorage.setItem(this.updaterKey(), hash);
+    await this.store.update((idx) => { idx.settings.updater = { salt, hash }; }, 'Change updater code');
   },
 
   updateSite(id, fn, message) {
@@ -76,7 +107,8 @@ function viewCtx() {
     get index() { return app.store.index; },
     store: app.store,
     mode: app.mode,
-    canWrite: app.store.canWrite,
+    updater: app.updater,
+    canWrite: app.store.canWrite && app.updater,
     nav: (hash) => { location.hash = hash; },
     rerender: render,
     updateSite: (...a) => app.updateSite(...a),
@@ -90,13 +122,16 @@ function langToggle(after) {
 }
 
 function header(active) {
-  const nav = [['sites', 'nav.sites'], ['table', 'nav.table'], ['map', 'nav.map'], ['capture', 'nav.add'], ['settings', 'nav.settings']];
+  const updater = app.updater;
+  const nav = [['sites', 'nav.sites'], ['table', 'nav.table'], ['map', 'nav.map'], updater ? ['capture', 'nav.add'] : null, ['settings', 'nav.settings']].filter(Boolean);
   const badge = { dev: 'ok', github: 'ok', static: 'warn' }[app.mode];
   return h('header', { class: 'top' },
     h('a', { class: 'brand', href: '#/' }, '🏠 SiteHistory'),
     h('nav', null, nav.map(([id, k]) => h('a', { href: `#/${id}`, class: active === id ? 'active' : '' }, t(k)))),
     h('span', { class: 'spacer' }),
-    h('a', { class: `badge ${badge}`, href: '#/settings', title: t(`mode.${app.mode}.hint`) }, t(`mode.${app.mode}`)),
+    updater
+      ? h('a', { class: `badge ${badge}`, href: '#/settings', title: t(`mode.${app.mode}.hint`) }, `✏️ ${t(`mode.${app.mode}`)}`)
+      : h('a', { class: 'badge view', href: '#/settings', title: t('role.viewerHint') }, `👁 ${t('role.viewer')}`),
     langToggle(render),
     h('button', { class: 'btn ghost', title: t('lock.title'), onclick: () => app.lock() }, '🔒'));
 }
@@ -109,7 +144,8 @@ async function render() {
   const raw = location.hash.slice(1) || '/';
   const [pathPart, qs = ''] = raw.split('?');
   const parts = pathPart.split('/').filter(Boolean);
-  const name = routes[parts[0]] ? parts[0] : 'sites';
+  let name = routes[parts[0]] ? parts[0] : 'sites';
+  if (name === 'capture' && !app.updater) name = 'sites'; // viewers can't add pages
   const route = routes[name];
   currentRoute = route;
   const main = h('main', { class: 'main' }, h('p', { class: 'muted' }, t('common.loading')));

@@ -152,25 +152,69 @@ function addonsCard(v) {
       h('div', { class: 'muted small' }, L(a.description))))));
 }
 
+function updaterLoginCard(v) {
+  const code = h('input', { type: 'password', placeholder: t('role.code'), autocomplete: 'off' });
+  const msg = h('p', { class: 'error small' });
+  return h('section', { class: 'card' },
+    h('h2', null, `✏️ ${t('role.loginTitle')}`),
+    h('p', { class: 'muted small' }, t('role.loginHint')),
+    h('form', {
+      class: 'row',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (await v.app.enterUpdater(code.value)) toast(t('role.welcome'), 'ok');
+        else { msg.textContent = t('role.wrong'); code.select(); }
+      },
+    }, code, h('button', { class: 'btn primary', type: 'submit' }, t('role.enter'))),
+    msg);
+}
+
+function updaterCard(v) {
+  const hasCode = !!v.index.settings.updater;
+  const code = h('input', { type: 'password', placeholder: t('role.newCode'), autocomplete: 'new-password', minlength: 6 });
+  const again = h('input', { type: 'password', placeholder: t('role.repeat'), autocomplete: 'new-password' });
+  return h('section', { class: 'card' },
+    h('h2', null, `✏️ ${t('role.title')}`),
+    h('p', { class: 'muted small' }, hasCode ? t('role.on') : t('role.noCode')),
+    hasCode ? h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => v.app.leaveUpdater() }, `👁 ${t('role.leave')}`)) : null,
+    h('form', {
+      class: 'row',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (code.value.length < 6) return toast(t('role.tooShort'), 'warn');
+        if (code.value !== again.value) return toast(t('role.mismatch'), 'warn');
+        try {
+          await v.app.setUpdaterCode(code.value);
+          toast(t('role.changed'), 'ok');
+          v.rerender();
+        } catch (err) { toast(err.message, 'error'); }
+      },
+    }, code, again, h('button', { class: 'btn', type: 'submit', disabled: !v.canWrite }, hasCode ? t('role.change') : t('role.set'))));
+}
+
 export default {
   sticky: true,
   render(v) {
+    const language = h('section', { class: 'card' },
+      h('h2', null, `🌐 ${t('set.language')}`),
+      h('div', { class: 'row' }, ['en', 'hu'].map((l) => h('button', {
+        class: `btn ${getLang() === l ? 'primary' : ''}`,
+        onclick: () => { setLang(l); v.rerender(); },
+      }, l === 'en' ? 'English' : 'Magyar'))));
+    const security = h('section', { class: 'card' },
+      h('h2', null, `🔒 ${t('set.security')}`),
+      h('p', { class: 'muted small' }, t('set.securityHint')),
+      h('button', { class: 'btn', onclick: () => v.app.lock() }, t('set.lockForget')));
+    if (!v.updater) return h('div', { class: 'settings' }, h('h1', null, t('nav.settings')), language, updaterLoginCard(v), security);
     return h('div', { class: 'settings' },
       h('h1', null, t('nav.settings')),
-      h('section', { class: 'card' },
-        h('h2', null, `🌐 ${t('set.language')}`),
-        h('div', { class: 'row' }, ['en', 'hu'].map((l) => h('button', {
-          class: `btn ${getLang() === l ? 'primary' : ''}`,
-          onclick: () => { setLang(l); v.rerender(); },
-        }, l === 'en' ? 'English' : 'Magyar')))),
+      language,
+      updaterCard(v),
       connectionCard(v),
       interestsCard(v),
       destinationsCard(v),
       addonsCard(v),
-      h('section', { class: 'card' },
-        h('h2', null, `🔒 ${t('set.security')}`),
-        h('p', { class: 'muted small' }, t('set.securityHint')),
-        h('button', { class: 'btn', onclick: () => v.app.lock() }, t('set.lockForget'))),
+      security,
     );
   },
 };

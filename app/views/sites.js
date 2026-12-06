@@ -19,7 +19,8 @@ function card(s, idx) {
   );
 }
 
-function emptyState() {
+function emptyState(v) {
+  if (!v.updater) return h('div', { class: 'card empty-state' }, h('h2', null, t('sites.emptyTitle')), h('p', { class: 'muted' }, t('sites.emptyViewer')));
   return h('div', { class: 'card empty-state' },
     h('h2', null, t('sites.emptyTitle')),
     h('ol', null,
@@ -34,7 +35,7 @@ function emptyState() {
 export default {
   render(v) {
     const idx = v.index;
-    if (!idx.sites.length) return emptyState();
+    if (!idx.sites.length) return emptyState(v);
     const grid = h('div', { class: 'grid' });
     const price = (s) => latest(s)?.fields?.price;
     const sorters = {
@@ -58,7 +59,7 @@ export default {
         h('select', { onchange: (e) => { state.sort = e.target.value; draw(); } },
           ['recent', 'priceAsc', 'priceDesc', 'name'].map((k) => h('option', { value: k, selected: state.sort === k }, t(`sort.${k}`)))),
         h('span', { class: 'spacer' }),
-        h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`),
+        v.updater ? h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`) : null,
       ),
       filterChips(idx, state.selected, draw),
       grid,

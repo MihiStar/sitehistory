@@ -288,8 +288,8 @@ export default {
     }
 
     return h('div', { class: 'insights' },
-      site.location.approx ? h('p', { class: 'warn-box small' }, t('li.approx')) : null,
-      h('div', { class: 'section-head' }, h('h3', null, t('li.routes')), refresh),
+      site.location.approx ? h('p', { class: 'warn-box small' }, v.updater ? t('li.approx') : t('site.approxViewer')) : null,
+      h('div', { class: 'section-head' }, h('h3', null, t('li.routes')), v.updater ? refresh : null),
       v.index.destinations.length ? routeRows : h('p', { class: 'muted' }, t('li.noDestinations')),
       h('h3', null, t('li.transit')),
       transitBox,
