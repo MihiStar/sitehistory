@@ -1,0 +1,190 @@
+import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, safeColor } from '../core/util.js';
+import { t, L } from '../core/i18n.js';
+import { addonById, enrichers, generic } from '../addons/index.js';
+import { TRANSIT_TYPES } from '../addons/location-insights.js';
+import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
+import { interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
+
+export async function openSnapshot(v, site, version) {
+  const body = h('div', { class: 'muted' }, t('common.loading'));
+  modal(`${site.title} – ${fmtDate(version.capturedAt)}`, body, { wide: true });
+  try {
+    const snap = await v.store.readSnapshot(version.file);
+    body.replaceChildren(
+      h('div', { class: 'row' },
+        h('a', { href: snap.url, target: '_blank', rel: 'noopener noreferrer', class: 'small' }, snap.url, ' ↗'),
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'btn small', onclick: () => downloadText(`${site.id}-${version.id}.html`, snap.html, 'text/html') }, `⬇ ${t('site.downloadHtml')}`)),
+      snapshotFrame(snap.html, snap.url));
+  } catch (e) {
+    body.replaceChildren(h('p', { class: 'error' }, e.message));
+  }
+}
+
+function locationMap(v, site) {
+  const el = h('div', { class: 'mini-map' });
+  whenMounted(el, async () => {
+    try {
+      const loc = site.location;
+      const { L: Lf, map } = await createMap(el, { center: loc ? [loc.lat, loc.lng] : [47.5, 19.2], zoom: loc ? 13 : 9 });
+      const li = site.addonData?.['location-insights'];
+      v.index.destinations.forEach((d, i) => {
+        if (d.lat == null) return;
+        Lf.marker([d.lat, d.lng], { icon: destIcon(Lf, i), title: d.label }).addTo(map).bindTooltip(d.label);
+        const r = li?.routes?.[d.id];
+        if (r?.polyline) Lf.polyline(decodePolyline(r.polyline), { color: DEST_COLORS[i % DEST_COLORS.length], weight: 4, opacity: 0.65 }).addTo(map);
+      });
+      for (const s of li?.transit?.stops || []) {
+        Lf.marker([s.lat, s.lng], { icon: emojiIcon(Lf, TRANSIT_TYPES[s.type]?.icon || '•') }).addTo(map)
+          .bindTooltip(`${s.name}${s.lines.length ? ` (${s.lines.slice(0, 8).join(', ')})` : ''} · ${s.dist} m`);
+      }
+      const place = async (ll) => {
+        if (!v.canWrite) return toast(t('common.readonly'), 'warn');
+        await v.updateSite(site.id, (s) => {
+          s.location = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), approx: false, label: s.location?.label || null };
+        }, `Move pin for ${site.title}`);
+        toast(t('site.pinMoved'), 'ok');
+        v.enrichSite(site.id).catch((e) => toast(e.message, 'error'));
+      };
+      const color = safeColor(v.index.interests.find((i) => i.id === site.interests[0])?.color || '#e8590c');
+      if (loc) {
+        const m = Lf.marker([loc.lat, loc.lng], { draggable: v.canWrite, icon: pinIcon(Lf, color, { size: 24, exact: !loc.approx }), zIndexOffset: 1000 }).addTo(map);
+        m.bindTooltip(loc.approx ? t('site.pinApprox') : t('site.pinExact'));
+        m.on('dragend', () => place(m.getLatLng()));
+      } else {
+        map.on('click', (e) => place(e.latlng));
+      }
+    } catch (e) {
+      el.replaceChildren(h('p', { class: 'error' }, e.message));
+    }
+  });
+  return el;
+}
+
+function manualPriceForm(v, site) {
+  const date = h('input', { type: 'date', required: true });
+  const price = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'M Ft', class: 'w-num', required: true });
+  const note = h('input', { type: 'text', placeholder: t('site.priceNote') });
+  return h('form', {
+    class: 'row',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const p = parseFloat(price.value);
+      if (!date.value || !p) return;
+      await v.updateSite(site.id, (s) => {
+        s.manualPrices.push({ date: date.value, price: Math.round(p * 1e6), note: note.value.trim() });
+      }, `Add known price for ${site.title}`);
+      toast(t('common.saved'), 'ok');
+    },
+  }, date, price, note, h('button', { class: 'btn small', type: 'submit' }, `＋ ${t('site.addPrice')}`));
+}
+
+export default {
+  async render(v, { args }) {
+    const idx = v.index;
+    const site = idx.sites.find((s) => s.id === args[0]);
+    if (!site) return h('div', { class: 'card' }, t('site.notFound'), ' ', h('a', { href: '#/' }, t('nav.sites')));
+    const addon = addonById(site.addon) || generic;
+    const lv = latest(site);
+    const ro = !v.canWrite;
+    const pts = priceSeries(site);
+
+    const del = async () => {
+      if (!confirm(t('site.confirmDelete', { title: site.title }))) return;
+      await v.store.update((x) => { x.sites = x.sites.filter((s) => s.id !== site.id); }, `Remove ${site.title}`);
+      v.nav('#/');
+    };
+
+    // Interests
+    const selected = new Set(site.interests);
+    const saveInterests = () => v.updateSite(site.id, (s) => { s.interests = [...selected]; }, `Interests for ${site.title}`);
+    const picker = interestPicker({
+      interests: idx.interests,
+      selected,
+      disabled: ro,
+      onCreate: (it) => v.store.update((x) => { x.interests.push(it); }, `New interest ${it.name}`),
+      onChange: () => saveInterests().catch((e) => toast(e.message, 'error')),
+    });
+
+    // Notes
+    const notes = h('textarea', { rows: 3, placeholder: t('site.notesPlaceholder'), disabled: ro }, site.notes);
+    const saveNotes = h('button', { class: 'btn small', disabled: ro, onclick: async () => {
+      await v.updateSite(site.id, (s) => { s.notes = notes.value; }, `Notes for ${site.title}`);
+      toast(t('common.saved'), 'ok');
+    } }, t('common.save'));
+
+    // All details + description (from the latest snapshot)
+    const detailsBox = h('div');
+    const showDetails = h('button', { class: 'btn small ghost', onclick: async () => {
+      showDetails.disabled = true;
+      try {
+        const snap = await v.store.readSnapshot(lv.file);
+        const ex = addon.extract({ html: snap.html, url: snap.url });
+        detailsBox.replaceChildren(detailsTable(ex.details), ex.text ? h('pre', { class: 'page-text' }, ex.text) : null);
+        showDetails.remove();
+      } catch (e) {
+        detailsBox.replaceChildren(h('p', { class: 'error' }, e.message));
+      }
+    } }, t('site.showDetails'));
+
+    // Versions (newest first)
+    const versions = [...site.versions].reverse();
+    const versionRows = versions.map((ver, i) => {
+      const prev = versions[i + 1];
+      const priceChanged = prev && prev.fields?.price !== ver.fields?.price;
+      return h('tr', null,
+        h('td', null, fmtDate(ver.capturedAt)),
+        h('td', { class: priceChanged ? 'changed' : '' }, money(ver.fields?.price)),
+        h('td', { class: 'muted small' }, t(`source.${ver.source || 'extension'}`)),
+        h('td', { class: 'actions' },
+          h('button', { class: 'btn tiny', onclick: () => openSnapshot(v, site, ver) }, t('site.view')),
+          prev ? h('a', { class: 'btn tiny', href: `#/compare/${site.id}?a=${prev.id}&b=${ver.id}` }, t('site.diffPrev')) : null));
+    });
+
+    const enricherPanels = enrichers(idx).filter((a) => a.panel).map((a) =>
+      h('section', { class: 'card' }, h('h2', null, L(a.name)), a.panel(site, v)));
+
+    return h('div', { class: 'site-page' },
+      h('div', { class: 'site-head' },
+        h('div', null,
+          h('h1', null, site.title),
+          h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗')),
+        h('div', { class: 'actions' },
+          site.versions.length > 1 ? h('a', { class: 'btn', href: `#/compare/${site.id}` }, `⇄ ${t('site.compare')}`) : null,
+          h('button', { class: 'btn danger', disabled: ro, onclick: del }, t('common.delete')))),
+
+      h('div', { class: 'cols' },
+        h('div', { class: 'col' },
+          h('section', { class: 'card' },
+            h('div', { class: 'price-row big' }, h('span', { class: 'price' }, money(lv?.fields?.price)), changeBadge(pts)),
+            fieldsTable(addon.fieldDefs, lv?.fields),
+            lv ? showDetails : null,
+            detailsBox),
+          h('section', { class: 'card' },
+            h('h2', null, t('site.priceHistory')),
+            priceChart(pts),
+            pts.length < 2 ? h('p', { class: 'muted small' }, t('site.priceHistoryHint')) : null,
+            site.manualPrices.length ? h('ul', { class: 'plain small' }, site.manualPrices.map((m, i) => h('li', null,
+              `${fmtDate(m.date, false)}: ${money(m.price)}${m.note ? ` – ${m.note}` : ''} `,
+              ro ? null : h('button', { class: 'btn tiny ghost', title: t('common.delete'), onclick: () => v.updateSite(site.id, (s) => { s.manualPrices.splice(i, 1); }, 'Remove known price') }, '✕')))) : null,
+            ro ? null : manualPriceForm(v, site)),
+          h('section', { class: 'card' },
+            h('h2', null, t('site.versions', { n: site.versions.length })),
+            h('table', { class: 'list' },
+              h('thead', null, h('tr', null, h('th', null, t('site.captured')), h('th', null, t('field.price')), h('th', null, t('site.source')), h('th', null, ''))),
+              h('tbody', null, versionRows)),
+            site.lastCheckedAt ? h('p', { class: 'muted small' }, t('site.lastChecked', { date: fmtDate(site.lastCheckedAt), n: site.checks || 1 })) : null),
+        ),
+        h('div', { class: 'col' },
+          h('section', { class: 'card' }, h('h2', null, t('site.interests')), picker),
+          h('section', { class: 'card' }, h('h2', null, t('site.notes')), notes, h('div', { class: 'row end' }, saveNotes)),
+          h('section', { class: 'card' },
+            h('h2', null, t('site.location')),
+            h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')),
+            locationMap(v, site)),
+          enricherPanels,
+        ),
+      ),
+    );
+  },
+};

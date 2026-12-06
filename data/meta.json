@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "kdf": {
+    "name": "PBKDF2",
+    "hash": "SHA-256",
+    "iterations": 600000,
+    "salt": "ulQmqC0lWEY5tNTIyZ/xvw=="
+  },
+  "check": "{\"v\":1,\"alg\":\"AES-GCM\",\"gz\":true,\"iv\":\"TKbt2xP4toZ21qZy\",\"ct\":\"N+JNbS5gkLt6lifD0o8AheTr5hLGnkGNabVZcf01PbgH0blXYwFKu/SWCDn+UR8Ln0mGbFNwqUojP0E=\"}"
+}

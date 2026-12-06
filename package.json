@@ -1,0 +1,13 @@
+{
+  "name": "sitehistory",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Encrypted, git-backed archive of web pages with version history, comparison, map and addons.",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "init": "node tools/init-data.mjs",
+    "test": "node tools/test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

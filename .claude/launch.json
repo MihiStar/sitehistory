@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sitehistory",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.mjs", "--no-commit"],
+      "port": 8787,
+      "url": "http://localhost:8787"
+    }
+  ]
+}

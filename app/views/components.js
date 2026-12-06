@@ -1,0 +1,138 @@
+import { h, safeColor, money, pct, fmtDate, fmtValue, slug, uid } from '../core/util.js';
+import { t, L } from '../core/i18n.js';
+
+export function chip(interest, { active = true, onclick } = {}) {
+  return h(onclick ? 'button' : 'span', {
+    class: `chip ${active ? 'on' : ''}`,
+    style: { '--c': safeColor(interest.color) },
+    type: onclick ? 'button' : null,
+    onclick,
+  }, interest.name);
+}
+
+/** Interest filter chips. `selected` is a Set of interest ids; empty means "all". */
+export function filterChips(index, selected, onChange) {
+  const wrap = h('div', { class: 'chips filter' });
+  const draw = () => {
+    wrap.replaceChildren(
+      h('button', { type: 'button', class: `chip all ${selected.size === 0 ? 'on' : ''}`, onclick: () => { selected.clear(); draw(); onChange(); } }, t('filter.all')),
+      ...index.interests.map((i) => chip(i, {
+        active: selected.has(i.id),
+        onclick: () => { selected.has(i.id) ? selected.delete(i.id) : selected.add(i.id); draw(); onChange(); },
+      })),
+    );
+  };
+  draw();
+  return wrap;
+}
+
+export const matchesFilter = (site, selected) => selected.size === 0 || site.interests.some((id) => selected.has(id));
+
+const PALETTE = ['#e8590c', '#1971c2', '#2f9e44', '#9c36b5', '#c2255c', '#0c8599', '#f08c00', '#5c940d'];
+export const randomColor = () => PALETTE[Math.floor(Math.random() * PALETTE.length)];
+
+/** Toggle existing interests and create new ones inline. */
+export function interestPicker({ interests, selected, onChange, onCreate, disabled = false }) {
+  const list = [...interests];
+  const chips = h('div', { class: 'chips' });
+  const draw = () => {
+    chips.replaceChildren(...list.map((i) => chip(i, {
+      active: selected.has(i.id),
+      onclick: disabled ? null : () => { selected.has(i.id) ? selected.delete(i.id) : selected.add(i.id); draw(); onChange?.(selected); },
+    })));
+    if (!list.length) chips.append(h('span', { class: 'muted small' }, t('interest.none')));
+  };
+  const name = h('input', { placeholder: t('interest.new'), maxlength: 40 });
+  const color = h('input', { type: 'color', value: randomColor(), title: t('interest.color') });
+  const add = async () => {
+    const n = name.value.trim();
+    if (!n) return;
+    const it = { id: `${slug(n)}-${uid()}`, name: n, color: color.value };
+    list.push(it);
+    selected.add(it.id);
+    name.value = '';
+    color.value = randomColor();
+    draw();
+    await onCreate?.(it);
+    onChange?.(selected);
+  };
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  draw();
+  return h('div', { class: 'picker' }, chips,
+    disabled ? null : h('div', { class: 'row' }, name, color, h('button', { class: 'btn small', type: 'button', onclick: add }, `＋ ${t('interest.add')}`)));
+}
+
+export function changeBadge(points) {
+  if (points.length < 2) return null;
+  const a = points[0].price, b = points[points.length - 1].price;
+  if (a === b) return h('span', { class: 'delta same', title: t('delta.same') }, '＝');
+  const p = pct(a, b);
+  return h('span', { class: `delta ${b < a ? 'down' : 'up'}`, title: `${money(a)} → ${money(b)}` }, `${b < a ? '▼' : '▲'} ${Math.abs(p).toFixed(1)}%`);
+}
+
+export function fieldsTable(defs, fields) {
+  const rows = (defs || []).filter((d) => fields?.[d.key] != null && fields[d.key] !== '')
+    .map((d) => h('tr', null, h('th', null, L(d.label)), h('td', null, fmtValue(fields[d.key], d.type))));
+  return rows.length ? h('table', { class: 'kv' }, h('tbody', null, rows)) : h('p', { class: 'muted' }, t('fields.none'));
+}
+
+export function detailsTable(details) {
+  const rows = Object.entries(details || {}).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v)));
+  return rows.length ? h('table', { class: 'kv' }, h('tbody', null, rows)) : h('p', { class: 'muted' }, t('fields.none'));
+}
+
+/** Step chart of prices over time; hand-entered prices are drawn hollow. */
+export function priceChart(points) {
+  if (!points.length) return h('p', { class: 'muted' }, t('chart.none'));
+  const W = 640, H = 180, P = { l: 78, r: 18, t: 14, b: 28 };
+  const xs = points.map((p) => new Date(p.date).getTime());
+  const ys = points.map((p) => p.price);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (y0 === y1) { y0 *= 0.97; y1 *= 1.03; }
+  const pad = (y1 - y0) * 0.12;
+  y0 -= pad; y1 += pad;
+  const X = (v) => P.l + ((v - x0) / (x1 - x0)) * (W - P.l - P.r);
+  const Y = (v) => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, attrs, text) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': t('chart.label') });
+  for (let i = 0; i <= 2; i++) {
+    const v = y0 + ((y1 - y0) * i) / 2;
+    svg.append(s('line', { x1: P.l, x2: W - P.r, y1: Y(v), y2: Y(v), class: 'grid' }));
+    svg.append(s('text', { x: P.l - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'axis' }, money(v)));
+  }
+  svg.append(s('text', { x: P.l, y: H - 8, class: 'axis' }, fmtDate(points[0].date, false)));
+  if (points.length > 1) svg.append(s('text', { x: W - P.r, y: H - 8, 'text-anchor': 'end', class: 'axis' }, fmtDate(points[points.length - 1].date, false)));
+  let d = `M${X(xs[0]).toFixed(1)},${Y(ys[0]).toFixed(1)}`;
+  for (let i = 1; i < points.length; i++) d += ` H${X(xs[i]).toFixed(1)} V${Y(ys[i]).toFixed(1)}`;
+  svg.append(s('path', { d, class: 'line' }));
+  points.forEach((p, i) => {
+    const c = s('circle', { cx: X(xs[i]), cy: Y(p.price), r: 4.5, class: p.kind === 'manual' ? 'pt manual' : 'pt' });
+    c.append(s('title', {}, `${fmtDate(p.date, false)}: ${money(p.price)}${p.note ? ` – ${p.note}` : ''}`));
+    svg.append(c);
+  });
+  return svg;
+}
+
+/** Page snapshot shown in a sandboxed iframe: no scripts, links open in a new tab. */
+export function snapshotFrame(html, url) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,noscript,meta[http-equiv],iframe,object,embed,link[rel="preload"],link[rel="modulepreload"]').forEach((n) => n.remove());
+  const base = doc.createElement('base');
+  base.href = url;
+  base.target = '_blank';
+  doc.head.prepend(base);
+  return h('iframe', {
+    class: 'snap',
+    sandbox: 'allow-popups allow-popups-to-escape-sandbox',
+    referrerpolicy: 'no-referrer',
+    srcdoc: `<!DOCTYPE html>${doc.documentElement.outerHTML}`,
+  });
+}
