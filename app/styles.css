@@ -135,7 +135,10 @@ svg.chart .pt { fill: var(--accent); }
 svg.chart .pt.manual { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
 
 .loc-box .grow, .exact-addr .grow { flex: 1 1 240px; }
-.exact-addr { margin: .3rem 0 .8rem; }
+.exact-addr { margin: .8rem 0 .3rem; }
+.loc-summary { margin: 0 0 .6rem; }
+.loc-line { margin: .2rem 0; }
+.loc-line.big { font-size: 1.05rem; }
 .exact-addr .field { color: var(--text); }
 .loc-list li { padding: 0; }
 .loc-hit { white-space: normal; text-align: left; width: 100%; justify-content: flex-start; }

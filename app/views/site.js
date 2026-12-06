@@ -2,7 +2,7 @@ import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, saf
 import { t, L } from '../core/i18n.js';
 import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
-import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress } from '../core/geo.js';
+import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { chip, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 
@@ -26,6 +26,8 @@ export async function openSnapshot(v, site, version) {
 async function setLocation(v, site, { lat, lng, label = null, address = null }) {
   if (!v.updater) return;
   if (!v.canWrite) return toast(t('common.readonly'), 'warn');
+  // Name the spot in words (nearest address in the map data) so it can be shown as text.
+  if (!label) label = await reverseGeocode(lat, lng).catch(() => null);
   await v.updateSite(site.id, (s) => {
     s.location = { lat, lng, approx: false, label: label || null };
     if (address) s.address = address;
@@ -47,7 +49,8 @@ function addressBox(v, site) {
     const text = input.value.trim();
     if (!text) return;
     const direct = parseCoords(text) || parseMapsLink(text);
-    if (direct) return pick({ ...direct, label: null });
+    // A Google Maps place link carries the place name ("Csömör, Ibolya u. 7") – that is the exact address.
+    if (direct) return pick({ lat: direct.lat, lng: direct.lng, address: direct.name || null });
     if (isShortMapsLink(text)) {
       results.replaceChildren(h('p', { class: 'warn-box small' }, t('loc.shortLink')));
       return;
@@ -73,16 +76,34 @@ function addressBox(v, site) {
     results);
 }
 
-/** "Pontos cím": the address as you know it. Trip links use it as the starting point. */
-function exactAddress(v, site) {
-  const matched = site.location?.label && site.location.label !== site.address
-    ? h('div', { class: 'muted small' }, t('addr.pinAt', { label: site.location.label })) : null;
-  if (!v.updater) {
-    return site.address ? h('div', { class: 'exact-addr' }, h('div', null, h('strong', null, `${t('addr.title')}: `), site.address), matched) : null;
+/**
+ * Where the listing is, in words: the exact address (Pontos cím) and where the pin is, plus
+ * buttons to open the spot in Google Maps and Street View. Shown to everyone.
+ */
+function locationSummary(v, site) {
+  const loc = site.location;
+  if (!loc && !site.address) return null;
+  const pinText = h('span', null, loc?.label || '…');
+  if (loc && !loc.label) {
+    // Older pins have no name yet: look it up for display (not saved, so viewing never writes).
+    reverseGeocode(loc.lat, loc.lng).then((l) => { pinText.textContent = l || t('addr.unknown'); }).catch(() => { pinText.textContent = t('addr.unknown'); });
   }
+  return h('div', { class: 'loc-summary' },
+    site.address ? h('div', { class: 'loc-line big' }, '📍 ', h('strong', null, `${t('addr.title')}: `), site.address) : null,
+    loc ? h('div', { class: 'loc-line' },
+      `${loc.approx ? '◌' : '📌'} `, h('span', { class: 'muted' }, `${loc.approx ? t('addr.pinApprox') : t('addr.pin')}: `), pinText,
+      h('span', { class: 'muted small' }, ` (${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)})`)) : null,
+    loc ? h('div', { class: 'row' },
+      h('a', { class: 'btn small', href: googleMapsUrl(loc), target: '_blank', rel: 'noopener noreferrer' }, `🗺️ ${t('addr.openMaps')}`),
+      h('a', { class: 'btn tiny', href: streetViewUrl(loc), target: '_blank', rel: 'noopener noreferrer', title: t('addr.streetViewHint') }, `👁 ${t('addr.streetView')}`)) : null);
+}
+
+/** "Pontos cím" editor (updaters). Trip links use it as the starting point. */
+function exactAddressEditor(v, site) {
+  if (!v.updater) return null;
   const input = h('input', { type: 'text', value: site.address || '', placeholder: t('addr.placeholder'), class: 'grow', disabled: !v.canWrite });
   return h('div', { class: 'exact-addr' },
-    h('label', { class: 'field' }, h('strong', null, t('addr.title')),
+    h('label', { class: 'field' }, h('strong', null, t('addr.edit')),
       h('form', {
         class: 'row',
         onsubmit: async (e) => {
@@ -91,8 +112,7 @@ function exactAddress(v, site) {
           toast(t('common.saved'), 'ok');
         },
       }, input, h('button', { class: 'btn small', type: 'submit', disabled: !v.canWrite }, t('common.save')))),
-    h('div', { class: 'muted small' }, t('addr.hint')),
-    matched);
+    h('div', { class: 'muted small' }, t('addr.hint')));
 }
 
 function locationMap(v, site) {
@@ -253,11 +273,12 @@ export default {
             : (site.notes ? h('section', { class: 'card' }, h('h2', null, t('site.notes')), h('p', { class: 'pre-line' }, site.notes)) : null),
           h('section', { class: 'card' },
             h('h2', null, t('site.location')),
-            exactAddress(v, site),
+            locationSummary(v, site),
             v.updater
               ? [h('p', { class: 'muted small' }, site.location ? (site.location.approx ? t('site.dragHint') : t('site.exactHint')) : t('site.clickHint')), addressBox(v, site)]
               : (site.location?.approx ? h('p', { class: 'muted small' }, t('site.approxViewer')) : null),
-            site.location || v.updater ? locationMap(v, site) : h('p', { class: 'muted' }, t('site.noLocationViewer'))),
+            site.location || v.updater ? locationMap(v, site) : h('p', { class: 'muted' }, t('site.noLocationViewer')),
+            exactAddressEditor(v, site)),
           enricherPanels,
         ),
       ),

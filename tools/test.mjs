@@ -33,7 +33,8 @@ assert.deepEqual(parseCoords('47.5393, 19.2027'), { lat: 47.5393, lng: 19.2027 }
 assert.deepEqual(parseCoords('47.5393;19.2027'), { lat: 47.5393, lng: 19.2027 });
 assert.equal(parseCoords('Csömör, Petőfi utca 12'), null);
 assert.equal(parseCoords('120, 19'), null);
-assert.deepEqual(parseMapsLink('https://www.google.com/maps/place/Cs%C3%B6m%C3%B6r/@47.55,19.22,15z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d47.5523811!4d19.2258143'), { lat: 47.552381, lng: 19.225814 });
+assert.deepEqual(parseMapsLink('https://www.google.com/maps/place/Cs%C3%B6m%C3%B6r,+Ibolya+u.+7,+2141/@47.55,19.22,15z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d47.5523811!4d19.2258143'), { lat: 47.552381, lng: 19.225814, name: 'Csömör, Ibolya u. 7, 2141' });
+assert.deepEqual(parseMapsLink("https://www.google.com/maps/place/47%C2%B032'21.5%22N+19%C2%B012'09.8%22E/@47.5393,19.2027,17z/data=!3m1!4b1!4m4!3m3!8m2!3d47.5393!4d19.2027"), { lat: 47.5393, lng: 19.2027 });
 assert.deepEqual(parseMapsLink('https://www.google.com/maps/@47.5393,19.2027,17z'), { lat: 47.5393, lng: 19.2027 });
 assert.deepEqual(parseMapsLink('https://www.google.com/maps/search/?api=1&query=47.5393,19.2027'), { lat: 47.5393, lng: 19.2027 });
 assert.deepEqual(parseMapsLink('https://maps.google.hu/?q=47.5393,19.2027'), { lat: 47.5393, lng: 19.2027 });

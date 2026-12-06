@@ -16,23 +16,54 @@ export function parseCoords(text) {
 
 export const isShortMapsLink = (text) => /^\s*https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(text);
 
-/** Reads a location from a full Google Maps URL, otherwise null. */
+/** The searched place's name in a Google Maps link ("/maps/place/Csömör,+Ibolya+u.+7/…"), if any. */
+function placeName(url) {
+  const m = /\/maps\/place\/([^/@]+)/.exec(url.pathname);
+  let name = m ? m[1] : (url.searchParams.get('q') || url.searchParams.get('query') || '');
+  try { name = decodeURIComponent(name.replace(/\+/g, ' ')); } catch { name = name.replace(/\+/g, ' '); }
+  name = name.trim();
+  // A dropped pin is named by its coordinates (47°32'21.5"N …) – that's not an address.
+  if (!name || /°|^-?\d+(\.\d+)?\s*[,; ]\s*-?\d+(\.\d+)?$/.test(name)) return null;
+  return name;
+}
+
+/** Reads a location (and the place name, when the link has one) from a full Google Maps URL, otherwise null. */
 export function parseMapsLink(text) {
   let url;
   try { url = new URL(text.trim()); } catch { return null; }
   if (!/(^|\.)google\.[a-z.]+$/i.test(url.hostname) || !/maps/i.test(url.hostname + url.pathname)) return null;
   const s = decodeURIComponent(url.href);
   const num = '(-?\\d{1,3}\\.\\d+)';
+  const name = placeName(url);
+  const out = (lat, lng) => ({ lat: round(lat), lng: round(lng), ...(name ? { name } : {}) });
   // A dropped pin / place: !3d<lat>!4d<lng> is the marker itself, so prefer it over the view centre.
   const place = new RegExp(`!3d${num}!4d${num}`).exec(s);
-  if (place) return { lat: round(place[1]), lng: round(place[2]) };
+  if (place) return out(place[1], place[2]);
   for (const key of ['q', 'query', 'll', 'destination', 'center']) {
     const c = parseCoords(url.searchParams.get(key) || '');
-    if (c) return c;
+    if (c) return { ...c };
   }
   const at = new RegExp(`@${num},${num}`).exec(s);
-  if (at && valid(+at[1], +at[2])) return { lat: round(at[1]), lng: round(at[2]) };
+  if (at && valid(+at[1], +at[2])) return out(at[1], at[2]);
   return null;
+}
+
+export const googleMapsUrl = ({ lat, lng }) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+export const streetViewUrl = ({ lat, lng }) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+
+/** Nearest address in the map data for a point, e.g. "Ibolya utca 13-19, Csömör". */
+export async function reverseGeocode(lat, lng) {
+  const p = new URLSearchParams({ format: 'jsonv2', lat: String(lat), lon: String(lng), zoom: '18', addressdetails: '1', 'accept-language': getLang() });
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?${p}`);
+  if (!r.ok) throw new Error(`Address lookup failed (HTTP ${r.status})`);
+  const j = await r.json();
+  if (!j || j.error) return null;
+  const a = j.address || {};
+  const street = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(' ');
+  const town = a.city || a.town || a.village || a.municipality;
+  const district = a.city_district || a.suburb;
+  const place = [town, town === 'Budapest' ? district : null].filter(Boolean).join(', ');
+  return street ? [street, place].filter(Boolean).join(', ') : j.display_name || null;
 }
 
 /** Address search in Hungary; results near `near` are preferred. */
