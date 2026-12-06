@@ -48,7 +48,19 @@ export function parseMapsLink(text) {
   return null;
 }
 
-export const googleMapsUrl = ({ lat, lng }) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+/**
+ * The exact address as text. Older data may hold a pasted Google Maps link instead of an address:
+ * then the place name from the link is used (or nothing, for a link without one).
+ */
+export function addressText(address) {
+  const a = (address || '').trim();
+  if (!/^https?:\/\//i.test(a)) return a || null;
+  return parseMapsLink(a)?.name || null;
+}
+
+/** Google Maps at the exact address when there is one (Google knows house numbers), else at the pin. */
+export const googleMapsUrl = (loc, address = null) => `https://www.google.com/maps/search/?api=1&query=${
+  addressText(address) ? encodeURIComponent(addressText(address)) : `${loc.lat},${loc.lng}`}`;
 export const streetViewUrl = ({ lat, lng }) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
 
 /** Nearest address in the map data for a point, e.g. "Ibolya utca 13-19, Csömör". */

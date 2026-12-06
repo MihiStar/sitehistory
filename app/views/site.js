@@ -2,7 +2,7 @@ import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, saf
 import { t, L } from '../core/i18n.js';
 import { addonById, enrichers, generic } from '../addons/index.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
-import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl } from '../core/geo.js';
+import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl, addressText } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
 import { chip, interestPicker, changeBadge, fieldsTable, detailsTable, priceChart, snapshotFrame } from './components.js';
 
@@ -82,19 +82,20 @@ function addressBox(v, site) {
  */
 function locationSummary(v, site) {
   const loc = site.location;
-  if (!loc && !site.address) return null;
+  const address = addressText(site.address);
+  if (!loc && !address) return null;
   const pinText = h('span', null, loc?.label || '…');
   if (loc && !loc.label) {
     // Older pins have no name yet: look it up for display (not saved, so viewing never writes).
     reverseGeocode(loc.lat, loc.lng).then((l) => { pinText.textContent = l || t('addr.unknown'); }).catch(() => { pinText.textContent = t('addr.unknown'); });
   }
   return h('div', { class: 'loc-summary' },
-    site.address ? h('div', { class: 'loc-line big' }, '📍 ', h('strong', null, `${t('addr.title')}: `), site.address) : null,
+    address ? h('div', { class: 'loc-line big' }, '📍 ', h('strong', null, `${t('addr.title')}: `), address) : null,
     loc ? h('div', { class: 'loc-line' },
       `${loc.approx ? '◌' : '📌'} `, h('span', { class: 'muted' }, `${loc.approx ? t('addr.pinApprox') : t('addr.pin')}: `), pinText,
       h('span', { class: 'muted small' }, ` (${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)})`)) : null,
     loc ? h('div', { class: 'row' },
-      h('a', { class: 'btn small', href: googleMapsUrl(loc), target: '_blank', rel: 'noopener noreferrer' }, `🗺️ ${t('addr.openMaps')}`),
+      h('a', { class: 'btn small', href: googleMapsUrl(loc, address), target: '_blank', rel: 'noopener noreferrer', title: address ? t('addr.mapsByAddress') : t('addr.mapsByPin') }, `🗺️ ${t('addr.openMaps')}`),
       h('a', { class: 'btn tiny', href: streetViewUrl(loc), target: '_blank', rel: 'noopener noreferrer', title: t('addr.streetViewHint') }, `👁 ${t('addr.streetView')}`)) : null);
 }
 
@@ -108,7 +109,16 @@ function exactAddressEditor(v, site) {
         class: 'row',
         onsubmit: async (e) => {
           e.preventDefault();
-          await v.updateSite(site.id, (s) => { s.address = input.value.trim(); }, `Exact address for ${site.title}`);
+          const raw = input.value.trim();
+          // A Google Maps link (or coordinates) here: take the address from it AND move the pin to it.
+          const point = parseMapsLink(raw) || parseCoords(raw);
+          if (point) {
+            await setLocation(v, site, { lat: point.lat, lng: point.lng, address: point.name || null });
+            if (!point.name) toast(t('addr.linkNoName'), 'warn', 7000);
+            return;
+          }
+          if (isShortMapsLink(raw)) return toast(t('loc.shortLink'), 'warn', 8000);
+          await v.updateSite(site.id, (s) => { s.address = raw; }, `Exact address for ${site.title}`);
           toast(t('common.saved'), 'ok');
         },
       }, input, h('button', { class: 'btn small', type: 'submit', disabled: !v.canWrite }, t('common.save')))),

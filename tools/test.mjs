@@ -40,6 +40,15 @@ assert.deepEqual(parseMapsLink('https://www.google.com/maps/search/?api=1&query=
 assert.deepEqual(parseMapsLink('https://maps.google.hu/?q=47.5393,19.2027'), { lat: 47.5393, lng: 19.2027 });
 assert.equal(parseMapsLink('https://example.com/@47.5,19.2'), null);
 assert.ok(isShortMapsLink('https://maps.app.goo.gl/AbCd123'));
+// The exact link from the user's report
+const userLink = 'https://www.google.com/maps/place/Cs%C3%B6m%C3%B6r,+Ibolya+u.+7,+2141/@47.5381901,19.2008465,17z/data=!3m1!4b1!4m6!3m5!1s0x4741c51eb99fa361:0xdcd029ddda1aae00!8m2!3d47.5381901!4d19.2034214!16s%2Fg%2F11l5ctvls3?entry=ttu&g_ep=EgoyMDI2MTIwMi4wIKXMDSoASAFQAw%3D%3D';
+assert.deepEqual(parseMapsLink(userLink), { lat: 47.53819, lng: 19.203421, name: 'Csömör, Ibolya u. 7, 2141' });
+const { addressText, googleMapsUrl, streetViewUrl } = await import('../app/core/geo.js');
+assert.equal(addressText(userLink), 'Csömör, Ibolya u. 7, 2141');
+assert.equal(addressText(' Csömör, Ibolya utca 7 '), 'Csömör, Ibolya utca 7');
+assert.equal(googleMapsUrl({ lat: 1, lng: 2 }, userLink), 'https://www.google.com/maps/search/?api=1&query=Cs%C3%B6m%C3%B6r%2C%20Ibolya%20u.%207%2C%202141');
+assert.equal(googleMapsUrl({ lat: 1, lng: 2 }, null), 'https://www.google.com/maps/search/?api=1&query=1,2');
+assert.equal(streetViewUrl({ lat: 47.53819, lng: 19.203421 }), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.53819,19.203421');
 console.log('✓ typed locations');
 
 // i18n: every t('key') used in the app exists in en and hu

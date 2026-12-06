@@ -7,6 +7,7 @@
 import { h, toast, fmtDate } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
 import { DEST_COLORS } from '../core/mapkit.js';
+import { addressText } from '../core/geo.js';
 
 const ID = 'location-insights';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -212,7 +213,7 @@ export default {
   panel(site, v) {
     if (!site.location) return h('p', { class: 'muted' }, t('li.noLocation'));
     const data = site.addonData?.[ID];
-    const from = site.address?.trim() || site.location;
+    const from = addressText(site.address) || site.location;
     const ro = !v.canWrite;
 
     const refresh = h('button', {
