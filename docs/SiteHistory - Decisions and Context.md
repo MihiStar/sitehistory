@@ -80,7 +80,8 @@ All decisions 2026-12-06 unless noted. Each line: what was chosen – why.
 - **Re-check button after a run** (2026-12-07) for the gone / failed / skipped ones; a different listing coming
   back is reported as an error, never as "no longer available". Fixed (ext v1.3.1): a page reporting "loaded" twice
   made the extension save the previous listing under the next one's name, falsely marking it gone.
-- ingatlan.com's **area average price / m²** changes daily, so it doesn't count as a page change (no extra versions).
+- ingatlan.com's **area average price / m²** changes often; it **does** create a new version (kept on purpose –
+  the area trend is of interest).
 - Extension shows its **version**; the app warns when it's older than expected (`EXPECTED_EXTENSION` in
   `app/core/bridge.js` must match `extension/manifest.json`).
 

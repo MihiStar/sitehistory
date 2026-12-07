@@ -42,9 +42,8 @@ export default {
     hu: 'Kiolvassa az árat, m²-árat, környékbeli átlagot, méretet, telket, szobákat, állapotot, fűtést, parkolást, hirdetőt, fotókat és a környék helyét az ingatlan.com hirdetésekből.',
   },
   fieldDefs: FIELD_DEFS,
-  /** Fields that don't count as a change of the page (they are updated in place on the latest version).
-   *  areaAvgPerM2 is ingatlan.com's neighbourhood statistic: it moves daily without the listing changing. */
-  hashIgnore: ['wekerlePlus', 'fixLoan3', 'areaAvgPerM2'],
+  /** Fields that don't count as a change of the page (they are updated in place on the latest version). */
+  hashIgnore: ['wekerlePlus', 'fixLoan3'],
 
   matches: (url) => /^https?:\/\/(www\.)?(ingatlan\.com|realestatehungary\.hu|immobilienungarn\.net)\//i.test(url),
 
