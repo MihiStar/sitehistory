@@ -200,6 +200,12 @@ export default {
     const ro = !v.canWrite;
     const pts = priceSeries(site);
 
+    // Manual override for "no longer available" (e.g. a wrong automatic mark, or sold but still online).
+    const setGone = (gone) => v.updateSite(site.id, (s) => {
+      s.status = gone ? 'removed' : null;
+      s.removedAt = gone ? new Date().toISOString() : null;
+    }, `${gone ? 'Mark no longer available' : 'Mark available'}: ${site.title}`);
+
     const del = async () => {
       if (!confirm(t('site.confirmDelete', { title: site.title }))) return;
       await v.store.update((x) => { x.sites = x.sites.filter((s) => s.id !== site.id); }, `Remove ${site.title}`);
@@ -265,7 +271,8 @@ export default {
     return h('div', { class: 'site-page' },
       h('div', { class: 'site-head' },
         h('div', null,
-          site.status === 'removed' ? h('p', { class: 'warn-box' }, `⛔ ${t('site.goneSince', { date: fmtDate(site.removedAt, false) })}`) : null,
+          site.status === 'removed' ? h('div', { class: 'warn-box' }, `⛔ ${t('site.goneSince', { date: fmtDate(site.removedAt, false) })} `,
+            v.canWrite ? h('button', { class: 'btn small', onclick: () => setGone(false) }, `✓ ${t('site.markAvailable')}`) : null) : null,
           h('h1', null, site.title),
           h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗'),
           h('div', { class: 'dates small' },
@@ -275,6 +282,7 @@ export default {
           // Check just this page through the extension (opens the Check page, which starts right away).
           v.updater ? h('a', { class: 'btn primary', href: `#/check?site=${site.id}`, title: t('site.checkHint') }, `🔄 ${t('site.check')}`) : null,
           site.versions.length > 1 ? h('a', { class: 'btn', href: `#/compare/${site.id}` }, `⇄ ${t('site.compare')}`) : null,
+          v.canWrite && site.status !== 'removed' ? h('button', { class: 'btn ghost', title: t('site.markGoneHint'), onclick: () => setGone(true) }, `⛔ ${t('site.markGone')}`) : null,
           v.updater ? h('button', { class: 'btn danger', disabled: ro, onclick: del }, t('common.delete')) : null)),
 
       h('div', { class: 'cols' },
