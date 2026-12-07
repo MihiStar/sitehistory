@@ -3,6 +3,7 @@ import { t } from '../core/i18n.js';
 import { makeFilter, filterChips, matchesFilter, changeBadge, siteChips } from './components.js';
 
 const state = { filter: makeFilter(), q: '', sort: 'recent' };
+const LAYOUT_KEY = 'sh.sitesLayout'; // 'tiles' | 'rows', remembered per device
 
 function card(s, idx) {
   const lv = latest(s);
@@ -39,7 +40,19 @@ export default {
   render(v) {
     const idx = v.index;
     if (!idx.sites.length) return emptyState(v);
-    const grid = h('div', { class: 'grid' });
+    let layout = localStorage.getItem(LAYOUT_KEY) === 'rows' ? 'rows' : 'tiles';
+    const grid = h('div', { class: `grid ${layout}` });
+    const layoutBtn = (id, icon) => h('button', {
+      class: `btn ghost ${layout === id ? 'on' : ''}`, title: t(id === 'rows' ? 'sites.viewRows' : 'sites.viewTiles'), 'aria-pressed': String(layout === id),
+      onclick: () => {
+        layout = id;
+        localStorage.setItem(LAYOUT_KEY, id);
+        grid.className = `grid ${id}`;
+        for (const b of toggle.children) { const on = b === tiles ? id === 'tiles' : id === 'rows'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      },
+    }, icon);
+    const tiles = layoutBtn('tiles', '▦');
+    const toggle = h('span', { class: 'view-toggle' }, tiles, layoutBtn('rows', '☰'));
     const price = (s) => latest(s)?.fields?.price;
     const sorters = {
       recent: (a, b) => (latest(b)?.capturedAt || '').localeCompare(latest(a)?.capturedAt || ''),
@@ -63,6 +76,7 @@ export default {
         h('input', { type: 'search', placeholder: t('sites.search'), value: state.q, oninput: (e) => { state.q = e.target.value; draw(); } }),
         h('select', { onchange: (e) => { state.sort = e.target.value; draw(); } },
           ['recent', 'priceAsc', 'priceDesc', 'name'].map((k) => h('option', { value: k, selected: state.sort === k }, t(`sort.${k}`)))),
+        toggle,
         h('span', { class: 'spacer' }),
         v.updater ? h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`) : null,
       ),
