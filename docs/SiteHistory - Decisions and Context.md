@@ -3,7 +3,7 @@ title: SiteHistory – Decisions and Context
 aliases: [SiteHistory, SiteHistory decisions]
 tags: [project/sitehistory, real-estate, decisions]
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 repo: https://github.com/MihiStar/sitehistory
 site: https://mihistar.github.io/sitehistory/
 ---
@@ -77,6 +77,10 @@ All decisions 2026-12-06 unless noted. Each line: what was chosen – why.
 - Listings taken down → **"no longer available"** (history kept).
 - **Per-listing Check button**; dates shown: *last checked*, *last updated*; start page shows *last full check*
   (only complete runs set it).
+- **Re-check button after a run** (2026-12-07) for the gone / failed / skipped ones; a different listing coming
+  back is reported as an error, never as "no longer available". Fixed (ext v1.3.1): a page reporting "loaded" twice
+  made the extension save the previous listing under the next one's name, falsely marking it gone.
+- ingatlan.com's **area average price / m²** changes daily, so it doesn't count as a page change (no extra versions).
 - Extension shows its **version**; the app warns when it's older than expected (`EXPECTED_EXTENSION` in
   `app/core/bridge.js` must match `extension/manifest.json`).
 

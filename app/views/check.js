@@ -32,7 +32,8 @@ export default {
     let skipRemoved = prefs.skipRemoved !== false;
     const savePrefs = () => localStorage.setItem(PREFS, JSON.stringify({ interests: [...filter.inc], exclude: [...filter.exc], skipRemoved }));
 
-    const jobs = () => (single ? [single] : idx.sites.filter((s) => matchesFilter(s, filter, idx) && !(skipRemoved && s.status === 'removed')))
+    let retry = null; // "Re-check these": the sites from the last run that didn't come back cleanly
+    const jobs = () => (retry || (single ? [single] : idx.sites.filter((s) => matchesFilter(s, filter, idx) && !(skipRemoved && s.status === 'removed'))))
       .map((s) => ({ siteId: s.id, url: s.url }));
     const ready = () => v.canWrite && bridge.canCheck && !bridge.outdated;
 
@@ -64,7 +65,7 @@ export default {
       const list = jobs();
       if (!list.length || !ready()) return;
       running = true;
-      runFull = !single;
+      runFull = !single && !retry;
       log.replaceChildren();
       summary.replaceChildren();
       Object.assign(bar, { hidden: false, max: list.length, value: 0 });
@@ -112,10 +113,25 @@ export default {
         h('ul', { class: 'plain chk-log' }, outcomes.map((o) => h('li', { class: o.kind },
           `${ICON[o.kind]} `,
           h('a', { href: `#/site/${o.siteId}` }, o.title),
-          o.kind === 'changed' && o.oldPrice !== o.newPrice ? ` – ${money(o.oldPrice)} → ${money(o.newPrice)}` : '',
-          o.kind === 'changed' && o.oldPrice === o.newPrice ? ` – ${t('chk.textChanged')}` : '',
-          o.kind === 'error' ? ` – ${o.error === 'no-permission' ? t('chk.noPermission') : o.error}` : ''))),
+          o.kind === 'changed' ? changeText(o) : '',
+          o.kind === 'removed' ? ` – ${t('chk.removedHint')}` : '',
+          o.kind === 'error' ? ` – ${errorText(o.error)}` : ''))),
+        retryButton(outcomes),
       );
+    };
+    const changeText = (o) => [
+      o.oldPrice !== o.newPrice ? ` – ${money(o.oldPrice)} → ${money(o.newPrice)} ` : ` – ${t('chk.textChanged')} `,
+      o.prevId ? h('a', { class: 'btn tiny', href: `#/compare/${o.siteId}?a=${o.prevId}&b=${o.versionId}` }, `⇄ ${t('chk.seeDiff')}`) : null,
+    ];
+    const errorText = (e) => ({ 'no-permission': t('chk.noPermission'), 'other-page': t('chk.otherPage') }[e] || e);
+    // After a run: check again just the ones that were gone / failed / skipped (e.g. a missed bot check).
+    const retryButton = (outcomes) => {
+      const ids = [...new Set(outcomes.filter((o) => ['removed', 'error', 'challenge', 'skipped'].includes(o.kind)).map((o) => o.siteId))];
+      const sites = ids.map((id) => v.index.sites.find((s) => s.id === id)).filter(Boolean);
+      if (!sites.length || !v.canWrite) return null;
+      return h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => { retry = sites; start.click(); } }, `↻ ${t('chk.retry', { n: sites.length })}`),
+        h('span', { class: 'muted small' }, t('chk.retryHint')));
     };
 
     const off = bridge.on((ev, data) => {

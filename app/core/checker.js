@@ -27,9 +27,13 @@ export async function processResults(v, items, { full = false } = {}) {
       continue;
     }
     const addon = addonById(site.addon) || generic;
-    // Gone: the addon says the page has no listing any more, or it redirected to a different listing.
-    const gone = addon.isGone?.(a.ex) || (addon.id !== 'generic' && a.siteId !== site.id);
-    if (gone) {
+    // A different listing came back (redirect, or the page changed under us): don't guess, report it.
+    if (addon.id !== 'generic' && a.siteId !== site.id && !addon.isGone?.(a.ex)) {
+      outcomes.push({ ...base, kind: 'error', error: 'other-page' });
+      continue;
+    }
+    // Gone: the addon says the page has no listing any more.
+    if (addon.isGone?.(a.ex)) {
       outcomes.push({ ...base, kind: 'removed' });
       applied.push({ siteId: site.id, checkedAt: item.checkedAt, removed: true });
     } else if (a.unchanged) {
@@ -40,7 +44,8 @@ export async function processResults(v, items, { full = false } = {}) {
       const file = `data/snapshots/${site.id}/${vid}.enc`;
       await v.store.writeSnapshot(file, { url: a.url, title: a.ex.title, capturedAt: item.checkedAt, addon: a.addon.id, source: 'check', html: item.html },
         `Snapshot (check): ${a.ex.title}`);
-      outcomes.push({ ...base, kind: 'changed', oldPrice: latest(site)?.fields?.price ?? null, newPrice: a.ex.fields.price ?? null });
+      outcomes.push({ ...base, kind: 'changed', versionId: vid, prevId: latest(site)?.id,
+        oldPrice: latest(site)?.fields?.price ?? null, newPrice: a.ex.fields.price ?? null });
       applied.push({
         siteId: site.id,
         checkedAt: item.checkedAt,

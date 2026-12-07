@@ -70,6 +70,7 @@ async function openCurrent(run) {
       run.tabId = win.tabs[0].id;
     }
     run.loadingSince = Date.now();
+    run.opened = run.index; // the page now loading belongs to this job
     await setRun(run);
   } catch (e) {
     await record(run, { error: String(e.message || e) });
@@ -133,13 +134,15 @@ async function resumeWindow(run) {
 /** The check tab finished loading: capture it (or pause on a CAPTCHA). */
 async function onLoaded(tabId) {
   let run = await getRun();
-  if (!run || run.tabId !== tabId || run.capturing) return;
+  // Pages can report "loaded" more than once. Only capture for the job whose page we opened, once;
+  // otherwise a late second event would save the previous listing under the next listing's name.
+  if (!run || run.tabId !== tabId || run.capturing || run.opened !== run.index) return;
   run.capturing = true;
   await setRun(run);
   try {
     await sleep(2500); // let late content (and Cloudflare's silent check) settle
     run = await getRun();
-    if (!run || run.tabId !== tabId) return;
+    if (!run || run.tabId !== tabId || run.opened !== run.index) return;
     const job = run.jobs[run.index];
     const [{ result }] = await api.scripting.executeScript({ target: { tabId }, func: grab });
     if (result.challenge) {
@@ -149,6 +152,7 @@ async function onLoaded(tabId) {
     if (!sameSite(result.url, job.url)) return; // you navigated somewhere else in the window – keep waiting
     if (run.paused) await resumeWindow(run);
     await record(run, result);
+    run.opened = null;
     run.capturing = false;
     await setRun(run);
     await next(run);
