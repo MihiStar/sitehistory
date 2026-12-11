@@ -114,6 +114,17 @@ button.chip { cursor: pointer; }
 .grid.rows .site-card { flex-direction: row; }
 .grid.rows .site-card .thumb { width: 220px; aspect-ratio: 4/3; flex: none; }
 .grid.rows .site-card-body { flex: 1; min-width: 0; }
+/* Shared list (#/list) */
+.share-list { display: flex; flex-direction: column; gap: .6rem; }
+.share-row { display: flex; align-items: stretch; padding: 0; overflow: hidden; margin: 0; }
+.share-row:hover { border-color: var(--accent); }
+.share-row.gone { opacity: .7; }
+.share-main { display: flex; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.share-main .thumb { width: 200px; aspect-ratio: 4/3; object-fit: cover; flex: none; background: var(--bg); }
+.share-main .thumb.empty { display: grid; place-items: center; font-size: 2.5rem; }
+.share-body { padding: .6rem .9rem; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.share-body .title { font-weight: 600; }
+.share-ad { align-self: center; margin: .6rem; white-space: nowrap; }
 .view-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .view-toggle .btn { border: 0; border-radius: 0; padding: .35rem .6rem; }
 .view-toggle .btn.on { background: var(--accent); color: #fff; }
@@ -280,5 +291,9 @@ iframe.snap { width: 100%; height: 70vh; border: 1px solid var(--line); border-r
   .grid.rows .site-card { flex-direction: column; }
   .grid.rows .site-card .thumb { width: 100%; aspect-ratio: 16/9; }
   .view-toggle { display: none; }
+  .share-row { flex-direction: column; }
+  .share-main { flex-direction: column; }
+  .share-main .thumb { width: 100%; aspect-ratio: 16/9; }
+  .share-ad { align-self: flex-start; margin: 0 .9rem .7rem; }
   table.kv th { width: 45%; }
 }

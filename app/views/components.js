@@ -1,4 +1,4 @@
-import { h, safeColor, money, pct, fmtDate, fmtValue, slug, uid } from '../core/util.js';
+import { h, safeColor, money, pct, fmtDate, fmtValue, slug, uid, modal, toast } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
 import { allTags, autoTags } from '../core/autotags.js';
 
@@ -45,6 +45,41 @@ export function filterChips(index, filter, onChange) {
   };
   draw();
   return wrap;
+}
+
+/** Tag filter from a shared link's query (?inc=a,b&exc=c); unknown tag ids are ignored. */
+export function filterFromQuery(index, query) {
+  const ids = (s) => (s || '').split(',').filter((id) => index.interests.some((i) => i.id === id));
+  return makeFilter(ids(query.inc), ids(query.exc));
+}
+
+/** Link to the shared list (#/list) for this tag filter. */
+export function shareUrl(filter) {
+  const q = new URLSearchParams();
+  if (filter.inc.size) q.set('inc', [...filter.inc].join(','));
+  if (filter.exc.size) q.set('exc', [...filter.exc].join(','));
+  const qs = q.toString().replace(/%2C/g, ',');
+  return `${location.origin}${location.pathname}#/list${qs ? `?${qs}` : ''}`;
+}
+
+/** 🔗 Share: shows the link to a simple list of the listings matching the current tag filter. */
+export function shareButton(index, filter) {
+  return h('button', { class: 'btn', title: t('share.hint'), onclick: () => {
+    const url = shareUrl(filter);
+    const names = (set, mark) => [...set].map((id) => `${mark} ${index.interests.find((i) => i.id === id)?.name}`);
+    const what = [...names(filter.inc, '✓'), ...names(filter.exc, '✕')].join(' · ') || t('list.all');
+    const n = index.sites.filter((s) => matchesFilter(s, filter, index)).length;
+    const input = h('input', { type: 'text', readonly: true, value: url, class: 'grow', onfocus: (e) => e.target.select() });
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(url); toast(t('share.copied'), 'ok'); } catch { input.select(); document.execCommand('copy'); toast(t('share.copied'), 'ok'); }
+    };
+    modal(`🔗 ${t('share.title')}`, h('div', null,
+      h('p', null, h('strong', null, what), ` – ${t('share.count', { n })}`),
+      h('div', { class: 'row' }, input, h('button', { class: 'btn primary', onclick: copy }, t('share.copy')),
+        h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, t('share.open'))),
+      h('p', { class: 'muted small' }, t('share.note'))));
+    setTimeout(() => input.select(), 50);
+  } }, `🔗 ${t('share.button')}`);
 }
 
 /** Filters on manual AND auto-tags (pass the index so auto-tag rules can be applied). */

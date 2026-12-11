@@ -1,6 +1,6 @@
 import { h, money, fmtDate, latest, priceSeries, hostOf } from '../core/util.js';
 import { t } from '../core/i18n.js';
-import { makeFilter, filterChips, matchesFilter, changeBadge, siteChips } from './components.js';
+import { makeFilter, filterChips, matchesFilter, changeBadge, siteChips, shareButton } from './components.js';
 
 const state = { filter: makeFilter(), q: '', sort: 'recent' };
 const LAYOUT_KEY = 'sh.sitesLayout'; // 'tiles' | 'rows', remembered per device
@@ -77,6 +77,7 @@ export default {
         h('select', { onchange: (e) => { state.sort = e.target.value; draw(); } },
           ['recent', 'priceAsc', 'priceDesc', 'name'].map((k) => h('option', { value: k, selected: state.sort === k }, t(`sort.${k}`)))),
         toggle,
+        shareButton(idx, state.filter),
         h('span', { class: 'spacer' }),
         v.updater ? h('a', { class: 'btn primary', href: '#/capture' }, `＋ ${t('nav.add')}`) : null,
       ),

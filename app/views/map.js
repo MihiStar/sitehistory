@@ -6,7 +6,7 @@ import { h, money, latest, toast, safeColor, fmtValue, priceSeries } from '../co
 import { t } from '../core/i18n.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
-import { makeFilter, filterChips, matchesFilter, changeBadge } from './components.js';
+import { makeFilter, filterChips, matchesFilter, changeBadge, shareButton } from './components.js';
 import { pinColor, pinSettings } from '../core/pins.js';
 
 const state = { filter: makeFilter(), focus: null, editPins: false, view: null, sort: 'price' };
@@ -191,7 +191,7 @@ export default {
       [['price', 'sort.priceAsc'], ['priceDesc', 'sort.priceDesc'], ['name', 'sort.name']].map(([k, l]) => h('option', { value: k, selected: state.sort === k }, t(l))));
 
     return h('div', { class: 'map-page' },
-      h('div', { class: 'toolbar' }, h('h1', null, t('map.title')), counts, h('span', { class: 'spacer' }), v.updater ? editToggle : null),
+      h('div', { class: 'toolbar' }, h('h1', null, t('map.title')), counts, h('span', { class: 'spacer' }), shareButton(idx, state.filter), v.updater ? editToggle : null),
       filterChips(idx, state.filter, redraw),
       v.updater ? pinPanel(v, (cfg) => { previewCfg = cfg; drawPins(); drawList(); drawLegend(); }) : null,
       h('div', { class: 'map-layout' },

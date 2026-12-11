@@ -123,6 +123,11 @@ All decisions 2026-12-06 unless noted. Each line: what was chosen – why.
   ingatlan.com's own eligibility flags · *Ingatlan.com* by website.
 - ingatlan.com's loan flags don't count as a page change (no extra versions); unchanged checks refresh them.
 
+- **Share a selection** (2026-12-11): 🔗 Share on Listings, Compare all and Map gives a link
+  `#/list?inc=<tag ids>&exc=<tag ids>` to a simple list (photo, price, size, rooms, tags). A row opens the saved
+  listing in SiteHistory (new tab); ↗ opens the original ad. The list follows the tags, so it stays current; the link
+  holds only tag ids, the password is still needed.
+
 ### Map
 - **Pin colours:** one default colour for all pins; you choose tags that recolour pins and their priority
   (e.g. *Tetszik* above *Nézzük meg*). Auto-tags count too. Set on the Map page → 🎨 Pin colours.

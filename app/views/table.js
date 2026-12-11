@@ -3,7 +3,7 @@
 import { h, fmtDate, fmtValue, latest, priceSeries, pct, downloadText } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
 import { allFieldDefs, enrichers } from '../addons/index.js';
-import { makeFilter, filterChips, matchesFilter } from './components.js';
+import { makeFilter, filterChips, matchesFilter, shareButton } from './components.js';
 
 const state = { filter: makeFilter(), sortKey: 'price', dir: 1 };
 
@@ -71,6 +71,7 @@ export default {
     draw();
     return h('div', null,
       h('div', { class: 'toolbar' }, h('h1', null, t('table.title')), count, h('span', { class: 'spacer' }),
+        shareButton(idx, state.filter),
         h('button', { class: 'btn', onclick: exportCsv }, `⬇ ${t('table.csv')}`)),
       filterChips(idx, state.filter, draw),
       wrap,
