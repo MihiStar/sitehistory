@@ -11,6 +11,7 @@ import { makeFilter, filterChips, matchesFilter } from './components.js';
 const PACE = [10000, 20000]; // gentle: 10–20 s between pages
 const PREFS = 'sh.check';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch { return {}; } };
+const RUN_KEY = 'sh.checkRunInfo';
 const ICON = { changed: '★', same: '✓', removed: '⛔', challenge: '⚠', error: '✗', skipped: '–' };
 
 export function extensionStatus() {
@@ -66,6 +67,8 @@ export default {
       if (!list.length || !ready()) return;
       running = true;
       runFull = !single && !retry;
+      // Remembered so results that arrive after a page reload still know which run they belong to.
+      localStorage.setItem(RUN_KEY, JSON.stringify(single ? null : { runId: new Date().toISOString(), merge: !!retry }));
       log.replaceChildren();
       summary.replaceChildren();
       Object.assign(bar, { hidden: false, max: list.length, value: 0 });
@@ -91,10 +94,12 @@ export default {
       busy = true;
       status.textContent = t('chk.saving', { n: items.length });
       try {
-        const outcomes = await processResults(v, items, { full: runFull });
+        let record = null;
+        try { record = JSON.parse(localStorage.getItem(RUN_KEY)); } catch { /* none */ }
+        const outcomes = await processResults(v, items, { full: runFull, record });
         items.forEach((x) => done.add(x.id));
         bridge.ackResults(items.map((x) => x.id));
-        showSummary(outcomes);
+        showSummary(record && v.index.settings.lastCheck ? v.index.settings.lastCheck.outcomes : outcomes, record ? v.index.settings.lastCheck : null);
         status.textContent = t('chk.finished', { date: fmtDate(new Date().toISOString()) });
         last.textContent = t('chk.last', { date: fmtDate(v.index.settings.lastCheckAll) });
       } catch (e) {
@@ -104,15 +109,17 @@ export default {
         busy = false;
       }
     };
-    const showSummary = (outcomes) => {
+    const showSummary = (outcomes, saved = null) => {
       const counts = {};
       outcomes.forEach((o) => { counts[o.kind] = (counts[o.kind] || 0) + 1; });
       summary.replaceChildren(
+        saved ? h('h3', null, t('chk.lastResults', { date: fmtDate(saved.updatedAt || saved.at) })) : null,
         h('p', null, ['changed', 'same', 'removed', 'challenge', 'error', 'skipped'].filter((k) => counts[k])
           .map((k) => h('span', { class: `chk-pill ${k}` }, `${ICON[k]} ${t(`chk.k.${k}`)}: ${counts[k]}`))),
         h('ul', { class: 'plain chk-log' }, outcomes.map((o) => h('li', { class: o.kind },
           `${ICON[o.kind]} `,
-          h('a', { href: `#/site/${o.siteId}` }, o.title),
+          h('a', { href: `#/site/${o.siteId}`, target: '_blank', rel: 'noopener' }, titleOf(o.siteId) === o.siteId ? o.title : titleOf(o.siteId)),
+          o.recheckedAt ? h('span', { class: 'muted small' }, ` (↻ ${fmtDate(o.recheckedAt)})`) : '',
           o.kind === 'changed' ? changeText(o) : '',
           o.kind === 'removed' ? ` – ${t('chk.removedHint')}` : '',
           o.kind === 'error' ? ` – ${errorText(o.error)}` : ''))),
@@ -121,7 +128,7 @@ export default {
     };
     const changeText = (o) => [
       o.oldPrice !== o.newPrice ? ` – ${money(o.oldPrice)} → ${money(o.newPrice)} ` : ` – ${t('chk.textChanged')} `,
-      o.prevId ? h('a', { class: 'btn tiny', href: `#/compare/${o.siteId}?a=${o.prevId}&b=${o.versionId}` }, `⇄ ${t('chk.seeDiff')}`) : null,
+      o.prevId ? h('a', { class: 'btn tiny', target: '_blank', rel: 'noopener', href: `#/compare/${o.siteId}?a=${o.prevId}&b=${o.versionId}` }, `⇄ ${t('chk.seeDiff')}`) : null,
     ];
     const errorText = (e) => ({ 'no-permission': t('chk.noPermission'), 'other-page': t('chk.otherPage') }[e] || e);
     // After a run: check again just the ones that were gone / failed / skipped (e.g. a missed bot check).
@@ -168,6 +175,8 @@ export default {
 
     bridge.checkStatus();
     update();
+    // Show the saved results of the last check (also after reopening the page or on another device).
+    if (!single && idx.settings.lastCheck?.outcomes?.length) showSummary(idx.settings.lastCheck.outcomes, idx.settings.lastCheck);
     // The Check button on a listing opens this page with ?site=…: start right away.
     if (single) setTimeout(() => { if (!running && ready()) start.click(); }, 800);
 

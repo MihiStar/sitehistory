@@ -193,6 +193,7 @@ const dict = {
     'chk.noPermission': 'the extension may not open this website (extension options → Allow checking all websites)',
     'chk.challenge': 'the site asked to verify you’re human',
     'chk.last': 'Last check: {date}',
+    'chk.lastResults': 'Results of the last check ({date})',
 
     'role.viewer': 'View only',
     'role.viewerHint': 'You can browse everything. Editing is for updaters (Settings → Updater login).',
@@ -539,6 +540,7 @@ const dict = {
     'chk.noPermission': 'a bővítmény nem nyithatja meg ezt a weboldalt (bővítmény beállítások → Allow checking all websites)',
     'chk.challenge': 'az oldal emberi ellenőrzést kért',
     'chk.last': 'Utolsó ellenőrzés: {date}',
+    'chk.lastResults': 'A legutóbbi ellenőrzés eredménye ({date})',
 
     'role.viewer': 'Csak megtekintés',
     'role.viewerHint': 'Mindent böngészhetsz. A szerkesztés a frissítőké (Beállítások → Frissítő belépés).',

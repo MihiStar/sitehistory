@@ -8,8 +8,13 @@ import { latest } from './util.js';
 import { addonById, generic } from '../addons/index.js';
 import { analyse, versionId } from '../views/capture.js';
 
-/** `full`: the run covered the whole selection (sets the "last full check" date). */
-export async function processResults(v, items, { full = false } = {}) {
+/**
+ * `full`: the run covered the whole selection (sets the "last full check" date).
+ * `record`: { runId, merge } – keep these results as the "last check results" (saved with the data, so they
+ * show on every device). Batches of the same run are added together; `merge` (re-check of a few) updates
+ * the previous results per listing instead of replacing them.
+ */
+export async function processResults(v, items, { full = false, record = null } = {}) {
   const idx = v.index;
   const outcomes = [];
   const applied = [];
@@ -54,7 +59,7 @@ export async function processResults(v, items, { full = false } = {}) {
       });
     }
   }
-  if (applied.length && v.canWrite) {
+  if ((applied.length || record) && v.canWrite) {
     const n = (k) => outcomes.filter((o) => o.kind === k).length;
     const finished = full && !outcomes.some((o) => o.kind === 'challenge' || o.kind === 'skipped');
     await v.store.update((x) => {
@@ -78,6 +83,19 @@ export async function processResults(v, items, { full = false } = {}) {
         }
       }
       if (finished) x.settings.lastCheckAll = new Date().toISOString();
+      if (record) {
+        const now = new Date().toISOString();
+        const slim = outcomes.map(({ id, ...o }) => o);
+        const prev = x.settings.lastCheck;
+        if (prev && (prev.runId === record.runId || record.merge)) {
+          const bySite = new Map(prev.outcomes.map((o) => [o.siteId, o]));
+          for (const o of slim) bySite.set(o.siteId, { ...o, recheckedAt: record.merge ? now : undefined });
+          prev.outcomes = [...bySite.values()];
+          prev.updatedAt = now;
+        } else {
+          x.settings.lastCheck = { runId: record.runId, at: now, outcomes: slim };
+        }
+      }
     }, `Check all: ${n('changed')} changed, ${n('removed')} no longer available, ${n('same')} unchanged`);
   }
   return outcomes;
