@@ -129,6 +129,8 @@ button.chip { cursor: pointer; }
 
 .site-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
 .site-head h1 { margin-bottom: .2rem; }
+.link-row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.link-edit { margin: .5rem 0; max-width: 640px; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; }
 @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }

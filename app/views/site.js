@@ -1,6 +1,7 @@
 import { h, money, fmtDate, latest, priceSeries, toast, modal, downloadText, safeColor } from '../core/util.js';
 import { t, L } from '../core/i18n.js';
-import { addonById, enrichers, generic } from '../addons/index.js';
+import { addonById, enrichers, generic, extractorFor } from '../addons/index.js';
+import { sha256Hex } from '../core/crypto.js';
 import { TRANSIT_TYPES } from '../addons/location-insights.js';
 import { parseCoords, parseMapsLink, isShortMapsLink, searchAddress, reverseGeocode, googleMapsUrl, streetViewUrl, addressText, streetViewPoint } from '../core/geo.js';
 import { createMap, whenMounted, pinIcon, destIcon, emojiIcon, decodePolyline, DEST_COLORS } from '../core/mapkit.js';
@@ -200,6 +201,43 @@ export default {
     const ro = !v.canWrite;
     const pts = priceSeries(site);
 
+    // Change the saved link (e.g. the same house found on ingatlan.com, which has a better addon).
+    // The site keeps its id and history; the new page's id goes to altIds so captures/checks of it land here.
+    const linkBox = h('div');
+    const editLink = () => {
+      const input = h('input', { type: 'url', value: site.url, class: 'grow', required: true });
+      const msg = h('p', { class: 'error small' });
+      linkBox.replaceChildren(h('form', { class: 'card link-edit', onsubmit: async (e) => {
+        e.preventDefault();
+        let url;
+        try { url = new URL(input.value.trim()).href; } catch { msg.textContent = t('site.linkBad'); return; }
+        if (!/^https?:$/.test(new URL(url).protocol)) { msg.textContent = t('site.linkBad'); return; }
+        if (url === site.url) { linkBox.replaceChildren(); return; }
+        const na = extractorFor(url, idx);
+        const key = na.siteKey?.(url, null) || generic.siteKey(url);
+        const newId = (await sha256Hex(key)).slice(0, 12);
+        const other = idx.sites.find((s) => s.id !== site.id && (s.id === newId || s.altIds?.includes(newId)));
+        if (other) { msg.replaceChildren(t('site.linkTaken'), ' ', h('a', { href: `#/site/${other.id}` }, other.title)); return; }
+        await v.updateSite(site.id, (s) => {
+          s.previousUrls = [...(s.previousUrls || []), { url: s.url, until: new Date().toISOString() }];
+          s.url = url;
+          s.key = key;
+          s.addon = na.id;
+          if (newId !== s.id) s.altIds = [...new Set([...(s.altIds || []), newId])];
+          s.status = null;
+          s.removedAt = null;
+        }, `Change link: ${site.title}`);
+        toast(t('site.linkSaved'), 'ok', 6000);
+      } },
+      h('label', null, t('site.linkNew')),
+      h('div', { class: 'row' }, input,
+        h('button', { class: 'btn primary', type: 'submit' }, t('common.save')),
+        h('button', { class: 'btn ghost', onclick: () => linkBox.replaceChildren() }, t('common.cancel'))),
+      h('p', { class: 'muted small' }, t('site.linkHint')),
+      msg));
+      input.select();
+    };
+
     // Manual override for "no longer available" (e.g. a wrong automatic mark, or sold but still online).
     const setGone = (gone) => v.updateSite(site.id, (s) => {
       s.status = gone ? 'removed' : null;
@@ -243,7 +281,7 @@ export default {
       showDetails.disabled = true;
       try {
         const snap = await v.store.readSnapshot(lv.file);
-        const ex = addon.extract({ html: snap.html, url: snap.url });
+        const ex = (addonById(snap.addon) || addon).extract({ html: snap.html, url: snap.url });
         detailsBox.replaceChildren(detailsTable(ex.details), ex.text ? h('pre', { class: 'page-text' }, ex.text) : null);
         showDetails.remove();
       } catch (e) {
@@ -274,7 +312,12 @@ export default {
           site.status === 'removed' ? h('div', { class: 'warn-box' }, `⛔ ${t('site.goneSince', { date: fmtDate(site.removedAt, false) })} `,
             v.canWrite ? h('button', { class: 'btn small', onclick: () => setGone(false) }, `✓ ${t('site.markAvailable')}`) : null) : null,
           h('h1', null, site.title),
-          h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗'),
+          h('div', { class: 'link-row' },
+            h('a', { href: site.url, target: '_blank', rel: 'noopener noreferrer', class: 'muted small break' }, site.url, ' ↗'),
+            v.canWrite ? h('button', { class: 'btn tiny ghost', title: t('site.linkChange'), onclick: editLink }, `✏️ ${t('site.linkChange')}`) : null),
+          site.previousUrls?.length ? h('div', { class: 'muted small' }, `${t('site.linkEarlier')}: `,
+            site.previousUrls.map((p, i) => [i ? ', ' : '', h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', class: 'break' }, (() => { try { return new URL(p.url).host; } catch { return p.url; } })())])) : null,
+          linkBox,
           h('div', { class: 'dates small' },
             h('span', null, `🔄 ${t('site.checkedAt')}: `, h('strong', null, fmtDate(site.lastCheckedAt || latest(site)?.capturedAt))),
             h('span', null, `★ ${t('site.updatedAt')}: `, h('strong', null, fmtDate(latest(site)?.capturedAt))))),

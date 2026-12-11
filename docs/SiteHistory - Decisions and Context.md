@@ -3,7 +3,7 @@ title: SiteHistory – Decisions and Context
 aliases: [SiteHistory, SiteHistory decisions]
 tags: [project/sitehistory, real-estate, decisions]
 created: 2026-12-06
-updated: 2026-12-07
+updated: 2026-12-11
 repo: https://github.com/MihiStar/sitehistory
 site: https://mihistar.github.io/sitehistory/
 ---
@@ -67,6 +67,12 @@ All decisions 2026-12-06 unless noted. Each line: what was chosen – why.
 - Pages can also be **pasted / uploaded** as HTML.
 - Same listing on the mirror sites (realestatehungary.hu, immobilienungarn.net) = same site (keyed by listing ID).
 - A new **version** is saved only when the content changed (fields, details, text); otherwise "checked".
+
+- **Change a listing's link** (2026-12-11): e.g. a Zenga ad later found on ingatlan.com → switch to the ingatlan.com
+  link (better addon). The listing keeps its id, history, tags and notes; the new page's id is stored as an alias
+  (`altIds`) so saves and checks of it land on the same listing; earlier links are listed. A link that is already
+  its own listing is refused (no merging).
+- Extension popup has **🏠 Open SiteHistory** (switches to an open app tab or opens it) – v1.3.2.
 
 ### Check all (re-checking)
 - **Manual only** (daily automatic check was built, then removed on request) – you start it.

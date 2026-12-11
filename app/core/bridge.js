@@ -2,7 +2,7 @@
 // The extension keeps captured pages and "Check all" results until the app confirms (ack) them.
 
 /** The extension version this app was built for. Bump together with extension/manifest.json. */
-export const EXPECTED_EXTENSION = '1.3.1';
+export const EXPECTED_EXTENSION = '1.3.2';
 
 const vnum = (v) => (v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 

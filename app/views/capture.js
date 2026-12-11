@@ -21,8 +21,9 @@ export async function analyse(idx, cap) {
   const hashed = { ...ex.fields };
   for (const k of addon.hashIgnore || []) delete hashed[k];
   const hash = await sha256Hex(JSON.stringify({ f: hashed, d: ex.details, t: ex.text }));
-  const existing = idx.sites.find((s) => s.id === siteId) || null;
-  return { url, addon, ex, key, siteId, hash, existing, unchanged: !!existing && latest(existing)?.hash === hash };
+  // A site keeps its first id; if its link was changed later, the new page's id is listed in altIds.
+  const existing = idx.sites.find((s) => s.id === siteId) || idx.sites.find((s) => s.altIds?.includes(siteId)) || null;
+  return { url, addon, ex, key, siteId: existing?.id || siteId, hash, existing, unchanged: !!existing && latest(existing)?.hash === hash };
 }
 
 async function save(v, cap, a, { selected, newInterests, notes }) {

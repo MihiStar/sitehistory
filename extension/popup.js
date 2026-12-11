@@ -39,6 +39,18 @@ async function save(tab, appUrl) {
   }
 }
 
+/** Switches to an open SiteHistory tab, or opens the app's start page. */
+async function openApp(appUrl) {
+  const appTab = (await api.tabs.query({})).find((t) => t.url && t.url.startsWith(appUrl));
+  if (appTab) {
+    await api.tabs.update(appTab.id, { active: true });
+    await api.windows.update(appTab.windowId, { focused: true });
+  } else {
+    await api.tabs.create({ url: appUrl });
+  }
+  window.close();
+}
+
 (async () => {
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const appUrl = await getAppUrl();
@@ -46,4 +58,5 @@ async function save(tab, appUrl) {
   $('#title').textContent = tab?.title || '';
   $('#app').textContent = appUrl;
   $('#save').addEventListener('click', () => save(tab, appUrl));
+  $('#open').addEventListener('click', () => openApp(appUrl));
 })();

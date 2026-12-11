@@ -52,10 +52,14 @@ export default {
 
     const addon = addonById(site.addon) || generic;
     const [sa, sb] = await Promise.all([v.store.readSnapshot(A.file), v.store.readSnapshot(B.file)]);
-    const ea = addon.extract({ html: sa.html, url: sa.url });
-    const eb = addon.extract({ html: sb.html, url: sb.url });
+    // After a link change the two versions can come from different sites/addons.
+    const adA = addonById(sa.addon) || addon;
+    const adB = addonById(sb.addon) || addon;
+    const ea = adA.extract({ html: sa.html, url: sa.url });
+    const eb = adB.extract({ html: sb.html, url: sb.url });
+    const defs = [...new Map([...(adA.fieldDefs || []), ...(adB.fieldDefs || [])].map((d) => [d.key, d])).values()];
 
-    const fieldRows = (addon.fieldDefs || [])
+    const fieldRows = defs
       .filter((d) => ea.fields[d.key] != null || eb.fields[d.key] != null)
       .map((d) => {
         const changed = !same(ea.fields[d.key], eb.fields[d.key]);
