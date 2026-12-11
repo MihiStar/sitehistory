@@ -5,6 +5,7 @@
 // All index changes are written in ONE commit at the end; snapshots are written first.
 
 import { latest } from './util.js';
+import { ConflictError } from './backends.js';
 import { addonById, generic } from '../addons/index.js';
 import { analyse, versionId } from '../views/capture.js';
 
@@ -22,6 +23,8 @@ export async function processResults(v, items, { full = false, record = null } =
     const site = idx.sites.find((s) => s.id === item.siteId);
     const base = { id: item.id, siteId: item.siteId, title: site?.title || item.requestedUrl };
     if (!site) { outcomes.push({ ...base, kind: 'skipped' }); continue; }
+    // Already saved (by another SiteHistory tab, or an earlier attempt): nothing to do.
+    if (item.checkedAt && site.lastCheckedAt && site.lastCheckedAt >= item.checkedAt) continue;
     if (item.error) { outcomes.push({ ...base, kind: item.error === 'skipped' ? 'skipped' : 'error', error: item.error }); continue; }
     if (item.challenge) { outcomes.push({ ...base, kind: 'challenge' }); continue; }
     let a;
@@ -47,8 +50,13 @@ export async function processResults(v, items, { full = false, record = null } =
     } else {
       const vid = versionId(item.checkedAt);
       const file = `data/snapshots/${site.id}/${vid}.enc`;
-      await v.store.writeSnapshot(file, { url: a.url, title: a.ex.title, capturedAt: item.checkedAt, addon: a.addon.id, source: 'check', html: item.html },
-        `Snapshot (check): ${a.ex.title}`);
+      try {
+        await v.store.writeSnapshot(file, { url: a.url, title: a.ex.title, capturedAt: item.checkedAt, addon: a.addon.id, source: 'check', html: item.html },
+          `Snapshot (check): ${a.ex.title}`);
+      } catch (e) {
+        // The file name comes from the check time, so an existing file is this same result saved before.
+        if (!(e instanceof ConflictError)) throw e;
+      }
       outcomes.push({ ...base, kind: 'changed', versionId: vid, prevId: latest(site)?.id,
         oldPrice: latest(site)?.fields?.price ?? null, newPrice: a.ex.fields.price ?? null });
       applied.push({
@@ -66,6 +74,7 @@ export async function processResults(v, items, { full = false, record = null } =
       for (const ap of applied) {
         const s = x.sites.find((y) => y.id === ap.siteId);
         if (!s) continue;
+        if (s.lastCheckedAt && s.lastCheckedAt >= ap.checkedAt) continue; // already saved (e.g. by another tab)
         s.lastCheckedAt = ap.checkedAt;
         s.checks = (s.checks || 0) + 1;
         if (ap.removed) {

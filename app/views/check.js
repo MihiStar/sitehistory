@@ -89,25 +89,43 @@ export default {
     const done = new Set();
     let busy = false;
     const finish = async (all) => {
-      const items = all.filter((x) => !done.has(x.id));
-      if (!items.length || busy) return;
+      if (busy || !all.some((x) => !done.has(x.id))) return;
       busy = true;
-      status.textContent = t('chk.saving', { n: items.length });
-      try {
-        let record = null;
-        try { record = JSON.parse(localStorage.getItem(RUN_KEY)); } catch { /* none */ }
-        const outcomes = await processResults(v, items, { full: runFull, record });
-        items.forEach((x) => done.add(x.id));
-        bridge.ackResults(items.map((x) => x.id));
-        showSummary(record && v.index.settings.lastCheck ? v.index.settings.lastCheck.outcomes : outcomes, record ? v.index.settings.lastCheck : null);
-        status.textContent = t('chk.finished', { date: fmtDate(new Date().toISOString()) });
-        last.textContent = t('chk.last', { date: fmtDate(v.index.settings.lastCheckAll) });
-      } catch (e) {
-        status.textContent = `⚠ ${e.message}`;
-        toast(e.message, 'error', 8000);
-      } finally {
-        busy = false;
-      }
+      // Several SiteHistory tabs can receive the same results: only one at a time saves them, and results that
+      // another tab (or an earlier attempt) already saved are only confirmed, not saved twice.
+      const withLock = (fn) => (navigator.locks ? navigator.locks.request('sh-check-results', fn) : fn());
+      await withLock(async () => {
+        try {
+          if (v.canWrite) await v.store.load(); // newest data, including saves from other tabs
+          const isSaved = (x) => {
+            const s = v.index.sites.find((y) => y.id === x.siteId);
+            return !!(s?.lastCheckedAt && x.checkedAt && s.lastCheckedAt >= x.checkedAt);
+          };
+          const already = all.filter((x) => !done.has(x.id) && isSaved(x));
+          if (already.length) { already.forEach((x) => done.add(x.id)); bridge.ackResults(already.map((x) => x.id)); }
+          const items = all.filter((x) => !done.has(x.id));
+          if (!items.length) {
+            const saved = v.index.settings.lastCheck;
+            if (saved?.outcomes?.length) showSummary(saved.outcomes, saved);
+            status.textContent = t('chk.finished', { date: fmtDate(new Date().toISOString()) });
+            return;
+          }
+          status.textContent = t('chk.saving', { n: items.length });
+          let record = null;
+          try { record = JSON.parse(localStorage.getItem(RUN_KEY)); } catch { /* none */ }
+          const outcomes = await processResults(v, items, { full: runFull, record });
+          items.forEach((x) => done.add(x.id));
+          bridge.ackResults(items.map((x) => x.id));
+          showSummary(record && v.index.settings.lastCheck ? v.index.settings.lastCheck.outcomes : outcomes, record ? v.index.settings.lastCheck : null);
+          status.textContent = t('chk.finished', { date: fmtDate(new Date().toISOString()) });
+          last.textContent = t('chk.last', { date: fmtDate(v.index.settings.lastCheckAll) });
+        } catch (e) {
+          status.textContent = `⚠ ${e.message}`;
+          toast(e.message, 'error', 8000);
+        } finally {
+          busy = false;
+        }
+      });
     };
     const showSummary = (outcomes, saved = null) => {
       const counts = {};
