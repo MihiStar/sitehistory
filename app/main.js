@@ -144,15 +144,18 @@ function header(active) {
     mobileMenu);
 }
 
-/** Header warning when the installed extension is older than this app expects (updaters only). */
+/** Header badges from the extension (updaters only): a captured page waiting to be saved, outdated version. */
 function extSlot() {
   const slot = h('span', { class: 'ext-slot' });
-  const fill = () => slot.replaceChildren(...(app.updater && bridge.outdated
+  const waiting = () => (app.updater && bridge.waiting && !location.hash.startsWith('#/capture')
+    ? [h('a', { class: 'badge warn', href: '#/capture', title: t('ext.waitingHint') }, '📥', h('span', { class: 'wide-only' }, ` ${t('ext.waiting')}`))]
+    : []);
+  const fill = () => slot.replaceChildren(...waiting(), ...(app.updater && bridge.outdated
     ? [h('a', { class: 'badge warn', href: '#/check', title: t('ext.outdated', { have: bridge.version || '?', want: EXPECTED_EXTENSION }) },
       `🧩 ${t('ext.badge', { v: bridge.version || '?' })}`)]
     : []));
   fill();
-  const off = bridge.on((ev) => { if (!slot.isConnected) off(); else if (ev === 'bridge') fill(); });
+  const off = bridge.on((ev) => { if (!slot.isConnected) off(); else if (ev === 'bridge' || ev === 'waiting') fill(); });
   return slot;
 }
 

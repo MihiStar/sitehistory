@@ -7,6 +7,8 @@ export const EXPECTED_EXTENSION = '1.3.2';
 const vnum = (v) => (v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
 
 let pending = null;
+let helloAt = 0; // when the extension last introduced itself (only happens while a page loads)
+const STARTUP_MS = 3000;
 const listeners = new Set();
 const post = (msg) => window.postMessage(msg, location.origin);
 
@@ -15,6 +17,8 @@ export const bridge = {
   version: null,
   canCheck: false,
   queued: 0,
+  /** A captured page is waiting in the extension to be saved or discarded. */
+  waiting: false,
   /** True when an extension is installed but older than this app expects. */
   get outdated() { return this.installed && vnum(this.version) < vnum(EXPECTED_EXTENSION); },
   peek: () => pending,
@@ -22,9 +26,15 @@ export const bridge = {
     listeners.add(fn);
     return () => listeners.delete(fn);
   },
-  request: () => post({ type: 'sh:request' }),
+  request() {
+    this.waiting = false; // set again if the extension really has a page (it may be saved in another tab)
+    emit('waiting');
+    post({ type: 'sh:request' });
+  },
   ack(id) {
     if (pending?.id === id) pending = null;
+    this.waiting = false;
+    emit('waiting');
     if (id) post({ type: 'sh:ack', id });
   },
   // Check all
@@ -45,6 +55,7 @@ export function initBridge() {
     const m = e.data;
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'sh:bridge') {
+      helloAt = Date.now();
       Object.assign(bridge, {
         installed: true,
         version: m.version || null,
@@ -54,10 +65,17 @@ export function initBridge() {
       emit('bridge');
     } else if (m.type === 'sh:available') {
       bridge.installed = true;
-      if (!location.hash.startsWith('#/capture')) location.hash = '#/capture';
+      bridge.waiting = true;
+      emit('waiting');
+      // "Save this page" was just clicked → go to Add page. But the extension also reports a waiting page whenever
+      // a tab loads (right after introducing itself); then stay on the page that was opened, the header shows a badge.
+      const atStartup = Date.now() - helloAt < STARTUP_MS;
+      if (!atStartup && !location.hash.startsWith('#/capture')) location.hash = '#/capture';
       emit('available');
     } else if (m.type === 'sh:capture' && typeof m.capture?.html === 'string') {
       pending = m.capture;
+      bridge.waiting = true;
+      emit('waiting');
       emit('capture');
     } else if (m.type === 'sh:checkEvent') {
       emit(`check:${m.event}`, m.data);
